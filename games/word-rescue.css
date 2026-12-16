@@ -1,0 +1,11 @@
+.balloons{font-size:2.2rem;text-align:center;letter-spacing:4px;min-height:2.8rem}
+.balloons span{display:inline-block;transition:opacity .3s,transform .3s}
+.balloons .gone{opacity:.12;filter:grayscale(1);transform:scale(.6)}
+.word{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.word span{width:36px;height:46px;border-bottom:3px solid var(--accent);display:grid;place-items:center;font-size:1.7rem;font-weight:800}
+.word span.miss{color:var(--bad)}
+.keys{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:580px;margin:0 auto}
+.keys button{width:40px;height:44px;border:0;border-radius:8px;background:var(--panel2);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+.keys button:hover:not(:disabled){background:#2b3152}
+.keys button.hit{background:#15803d}.keys button.no{background:#3a1a24;color:var(--muted)}
+.keys button:disabled{cursor:default}

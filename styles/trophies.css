@@ -1,0 +1,12 @@
+/* Trophies & stats page */
+.progress{height:10px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-bottom:16px}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+.trophies{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.trophy{display:flex;gap:12px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;opacity:.55}
+.trophy.got{opacity:1;border-color:#5b4bb8;background:linear-gradient(135deg,#2a2558,var(--panel2))}
+.trophy .ic{font-size:1.8rem;width:2.4rem;text-align:center}
+.trophy b{font-size:.95rem} .trophy p{margin:2px 0 0;color:var(--muted);font-size:.82rem} .trophy small{color:var(--accent2);font-size:.75rem}
+h3.sub{margin:24px 0 10px;font-size:1rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.stats button{display:flex;justify-content:space-between;background:var(--panel2);border:0;color:var(--text);border-radius:10px;padding:8px 12px;font:inherit;font-size:.88rem;cursor:pointer}
+.stats button:hover{background:#2b3152}

@@ -1,0 +1,9 @@
+.pad{
+  height:320px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  cursor:pointer;user-select:none;text-align:center;padding:20px;transition:background .1s;
+}
+.pad h3{margin:0;font-size:clamp(1.4rem,4vw,2.2rem)}
+.pad p{margin:0;opacity:.85}
+.pad.idle{background:#26305a}.pad.wait{background:#b91c1c}.pad.go{background:#15803d}.pad.early{background:#92400e}.pad.res{background:#1e3a8a}
+.times{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.times span{background:var(--panel2);border-radius:8px;padding:4px 10px;font-size:.85rem;font-variant-numeric:tabular-nums}

@@ -1,0 +1,9 @@
+.mem{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:400px;margin:0 auto}
+.mcard{aspect-ratio:1;perspective:700px;border:0;background:none;padding:0;cursor:pointer}
+.mcard .in{position:relative;width:100%;height:100%;transition:transform .35s;transform-style:preserve-3d}
+.mcard.up .in{transform:rotateY(180deg)}
+.mcard .f,.mcard .b{position:absolute;inset:0;border-radius:12px;display:grid;place-items:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.mcard .b{background:linear-gradient(135deg,var(--accent),#3b82f6);box-shadow:inset 0 0 0 3px rgba(255,255,255,.12)}
+.mcard .b::after{content:"?";font-size:1.6rem;font-weight:700;color:rgba(255,255,255,.45)}
+.mcard .f{background:#2a3050;transform:rotateY(180deg);font-size:clamp(1.6rem,6vw,2.4rem)}
+.mcard.done .f{background:#15382a;box-shadow:inset 0 0 0 2px var(--good)}

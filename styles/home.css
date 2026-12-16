@@ -1,0 +1,22 @@
+/* Home page: game cards, search toolbar */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.gcard{
+  background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:18px;cursor:pointer;text-align:left;color:var(--text);font:inherit;
+  transition:transform .15s,border-color .15s;
+}
+.gcard:hover{transform:translateY(-3px);border-color:var(--accent)}
+.gcard .ic{font-size:2.2rem}
+.gcard h3{margin:10px 0 4px;font-size:1.05rem}
+.gcard p{margin:0;color:var(--muted);font-size:.86rem;line-height:1.4}
+.gcard small{display:block;margin-top:10px;color:var(--accent2);font-size:.8rem}
+
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.toolbar input{flex:1 1 200px;min-width:0;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font:inherit}
+.toolbar input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.gcard{position:relative}
+.gcard .tag{display:inline-block;margin-top:8px;font-size:.72rem;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);background:var(--bg);padding:2px 8px;border-radius:99px}
+.gcard .tag.duo{margin-left:6px;color:#fbcfe8;background:#3b1d3a}
+.gcard h3{margin-top:6px}
+.gcard .plays{color:var(--muted);margin-top:4px}
+.gcard .new{position:absolute;top:12px;right:12px;font-style:normal;font-size:.7rem;font-weight:800;background:var(--accent);color:#fff;padding:2px 8px;border-radius:99px}
+.empty{color:var(--muted);text-align:center;grid-column:1/-1}

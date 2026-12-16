@@ -1,0 +1,8 @@
+.slide{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(340px,100%);margin:0 auto;background:var(--panel2);padding:6px;border-radius:14px}
+.slide button{
+  aspect-ratio:1;border:0;border-radius:10px;font-size:clamp(1.2rem,5vw,1.7rem);font-weight:700;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,#4f46e5,var(--accent));transition:filter .1s;
+}
+.slide button.ok{background:linear-gradient(135deg,#0e9f6e,#14b8a6)}
+.slide button:hover{filter:brightness(1.15)}
+.slide .blank{visibility:hidden}

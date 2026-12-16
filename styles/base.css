@@ -1,0 +1,45 @@
+/* Theme variables, page layout, header, sidebar nav */
+:root{
+  --bg:#0e1120; --panel:#171b2e; --panel2:#21263f; --line:#2c3252;
+  --text:#e9ebf7; --muted:#8b91b4; --accent:#7c5cff; --accent2:#22d3ee;
+  --good:#22c55e; --bad:#ef4444; --warn:#f59e0b;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:radial-gradient(1200px 600px at 50% -200px,#232a55,var(--bg) 70%) fixed, var(--bg);
+  color:var(--text); min-height:100vh;
+}
+header{max-width:1320px;margin:0 auto;padding:20px 20px 12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tools{margin-left:auto;display:flex;gap:8px}
+.tool{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:7px 12px;font:inherit;font-size:.86rem;cursor:pointer}
+.tool:hover{border-color:var(--accent)}
+header .logo{font-size:1.8rem}
+header h1{margin:0;font-size:1.35rem;letter-spacing:.3px}
+header p{margin:2px 0 0;color:var(--muted);font-size:.88rem}
+.layout{max-width:1320px;margin:0 auto;padding:0 20px 24px;display:grid;grid-template-columns:240px 1fr;gap:20px}
+nav{display:flex;flex-direction:column;gap:4px;align-self:start;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.navsep{height:1px;background:var(--line);margin:6px 8px}
+nav button{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  background:transparent;border:1px solid transparent;color:var(--text);
+  padding:10px 12px;border-radius:12px;font:inherit;cursor:pointer;transition:background .15s,border-color .15s;
+}
+nav button:hover{background:var(--panel)}
+nav button.active{background:var(--panel2);border-color:var(--line)}
+nav button .ic{font-size:1.25rem;width:1.6rem;text-align:center}
+main{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;min-height:640px;min-width:0}
+main:fullscreen{border-radius:0;overflow:auto;padding:24px 32px}
+.title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.title .sm{margin-left:auto;padding:6px 12px;font-size:.84rem;align-self:center}
+.title h2{margin:0;font-size:1.25rem}
+.title span{color:var(--muted);font-size:.9rem}
+@media (max-width:760px){
+  .layout{grid-template-columns:1fr}
+  nav{flex-direction:row;overflow-x:auto;padding-bottom:4px;position:static;max-height:none}
+  nav button{width:auto;white-space:nowrap}
+  .navsep{width:1px;height:auto;margin:6px 2px}
+  .tools{margin-left:0;width:100%}
+  main{padding:14px}
+}

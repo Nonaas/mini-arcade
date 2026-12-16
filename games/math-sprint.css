@@ -1,0 +1,7 @@
+.q{font-size:clamp(2rem,8vw,3.2rem);font-weight:800;text-align:center;margin:18px 0;font-variant-numeric:tabular-nums}
+.ans{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:380px;margin:0 auto}
+.ans button{padding:18px;border:0;border-radius:12px;background:var(--panel2);color:var(--text);font-size:1.4rem;font-weight:700;cursor:pointer}
+.ans button:hover{background:#2b3152}
+.ans button.r{background:#15803d}.ans button.w{background:#b91c1c}
+.bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;max-width:380px;margin:0 auto}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));width:100%}

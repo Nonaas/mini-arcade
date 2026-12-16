@@ -1,0 +1,10 @@
+.whack{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:min(440px,100%);margin:0 auto}
+.hole{aspect-ratio:1;border-radius:50%;border:0;padding:0;cursor:pointer;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 72%,#04050b 0 38%,#2c2246 40% 55%,#3b2e5a 57%);touch-action:manipulation}
+.hole .mole{position:absolute;left:0;right:0;bottom:-75%;font-size:clamp(2.4rem,9vw,3.8rem);transition:bottom .12s,transform .1s;text-align:center;pointer-events:none;line-height:1}
+.hole.up .mole{bottom:22%}
+.hole.hit .mole{transform:scale(.8) rotate(-14deg);filter:grayscale(.6)}
+.float{position:absolute;left:50%;top:14%;transform:translateX(-50%);font-weight:800;font-size:1.3rem;animation:floatUp .6s forwards;pointer-events:none}
+@keyframes floatUp{to{transform:translate(-50%,-30px);opacity:0}}
+.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}

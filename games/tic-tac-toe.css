@@ -1,0 +1,9 @@
+.ttt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(330px,100%);margin:0 auto}
+.ttt button{
+  aspect-ratio:1;border:0;border-radius:14px;background:var(--panel2);color:var(--text);
+  font-size:clamp(2rem,10vw,3.2rem);font-weight:800;cursor:pointer;transition:background .15s;
+}
+.ttt button:hover:not(:disabled){background:#2b3152}
+.ttt button:disabled{cursor:default}
+.ttt .x{color:var(--accent2)} .ttt .o{color:#f472b6}
+.ttt .win{background:#1f3b2d}

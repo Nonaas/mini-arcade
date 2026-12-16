@@ -1,0 +1,6 @@
+.mf{display:grid;gap:3px;margin:0 auto;user-select:none;-webkit-user-select:none}
+.mc{aspect-ratio:1;border:0;border-radius:5px;background:linear-gradient(160deg,#3a4372,#2b3258);color:var(--text);font-weight:800;font-size:clamp(.7rem,2.4vw,1.05rem);cursor:pointer;padding:0;display:grid;place-items:center;-webkit-touch-callout:none}
+.mc:hover{filter:brightness(1.2)}
+.mc.o{background:#141a30;cursor:default;filter:none}
+.mc.m{background:#3b1520}.mc.boom{background:var(--bad)}
+.n1{color:#60a5fa}.n2{color:#4ade80}.n3{color:#f87171}.n4{color:#c084fc}.n5{color:#fb923c}.n6{color:#2dd4bf}.n7{color:#f472b6}.n8{color:#e5e7eb}

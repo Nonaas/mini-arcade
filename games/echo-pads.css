@@ -1,0 +1,5 @@
+.echo{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(380px,100%);margin:0 auto}
+.epad{aspect-ratio:1;border:0;border-radius:24px;cursor:pointer;opacity:.38;transition:opacity .08s,transform .08s,box-shadow .08s;touch-action:manipulation}
+.epad:nth-child(1){border-top-left-radius:90px}.epad:nth-child(2){border-top-right-radius:90px}
+.epad:nth-child(3){border-bottom-left-radius:90px}.epad:nth-child(4){border-bottom-right-radius:90px}
+.epad.lit{opacity:1;transform:scale(1.03);box-shadow:0 0 34px currentColor}

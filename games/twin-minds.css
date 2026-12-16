@@ -1,0 +1,4 @@
+.rule{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.chip{background:var(--panel2);padding:5px 10px;border-radius:8px;font-size:.9rem;color:var(--muted);transition:outline-color .2s}
+.chip b{font-size:1.05rem;margin:0 2px}
+.chip.hl{outline:2px solid var(--warn);color:var(--text)}
