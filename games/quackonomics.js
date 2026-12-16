@@ -261,7 +261,7 @@ start(root, k){
   const DEF = () => ({v:1, name:"Rubber Duck Inc.", ducks:0, earnedRun:0, allTime:0, clicks:0, clicksRun:0, clickEarned:0,
     owned:B.map(() => 0), upg:{}, ach:{}, golden:0, geeseSeen:0, geeseShooed:0, geeseRobbed:0, rainCaught:0, maxCombo:0,
     migrations:0, feathersTotal:0, feathersSpent:0, perks:{}, hat:"none", face:"none", color:"classic",
-    seen:0, sold:0, newsClicks:0, spoke:0, playTime:0, runStart:now(), last:0, intro:false});
+    seen:0, sold:0, newsClicks:0, spoke:0, playTime:0, runStart:now(), last:0, intro:false, worldOff:false});
   function load(){
     const d = DEF(), s = store.get("quack", null);
     if(!s || typeof s !== "object") return d;
@@ -352,6 +352,11 @@ start(root, k){
   const TABS = [["shop", "🛒 Shop"], ["ach", "🏅 Awards"], ["ward", "🎩 Wardrobe"], ["stats", "📊 Stats"], ["mig", "🧳 Migrate"]];
 
   root.innerHTML = `<div class="qk" id="qk">
+    <section class="qk-world" id="qWorld">
+      <div class="qk-whead"><b>🗺️ Your duck empire</b><span>Your duck strolls past everything you've built · drag to look around · tap a building for details</span>
+        <button class="btn ghost qk-sm" id="qWorldBtn" data-act="world">Hide</button></div>
+      <canvas id="qWorldCv" aria-label="Your duck walking through your empire"></canvas>
+    </section>
     <section class="qk-left" id="qArena">
       <button class="qk-news" id="qNews" data-act="news" title="Next headline"><b>📰</b><span id="qNewsT"></span></button>
       <button class="qk-name" id="qName" data-act="name" title="Click to rename your company"></button>
@@ -846,12 +851,576 @@ start(root, k){
       say(pick(["Do I look fabulous? Be honest.", "Very chic.", "I feel like a new duck.", "Runway ready. 💅"]), true);
     }
     else if(act === "close") $("qModal").classList.remove("on");
+    else if(act === "world") toggleWorld();
     else if(act === "wipe"){
       if(!confirm("Erase all Quackonomics progress (ducks, feathers, achievements, wardrobe)? This cannot be undone.")) return;
       wiped = true; store.set("quack", null); open("quack");
     }
     renderTip();
   });
+
+  /* ================= duck world =================
+   * A side-scrolling strip above the game: a duck strolls past headquarters and one district per building type,
+   * with up to 18 drawn copies per district (the sign shows the real count). It loops forever, has a day/night cycle,
+   * can be dragged to look around, and pans to newly bought buildings. All coordinates are CSS pixels. */
+  const TAU = Math.PI * 2, WH = 190, GY = 140;            // canvas height, y where buildings stand
+  const SPACING = [24, 58, 86, 74, 70, 84, 74, 80, 52, 46, 54, 60, 58, 74, 60];
+  const SIGN_W = 58, HQ_W = 200, DAY_LEN = 360;
+  const EMOJI_FONT = "'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+  const W_LINES = [
+    ["Morning, interns! 👋", "Keep up the squeezing, team!", "Who wants a promotion? …Anyone?"],
+    ["Bubbles! 🫧", "Ahh, bath foam.", "Ducks just appear in there. Spooky."],
+    ["Hello, frogs!", "Mind the lily pads.", "Pond life is the good life."],
+    ["Smells like fresh rubber.", "Moo? No. Quack.", "The harvest looks squeaky this year."],
+    ["Watch out for falling squeak!", "Hard hats on! 👷", "There's more rubber down there."],
+    ["Bread break in five minutes!", "Conveyor go brrr.", "Quality control: approved. Quack."],
+    ["Interest rates are quacktastic.", "Too big to squeak!", "Deposit one duck, withdraw one duck."],
+    ["All hail the Great Squeaker. 🙏", "So shiny…", "Peaceful in here."],
+    ["Abracaduckra! ✨", "Please don't turn me into a frog.", "Nice hat, wizard."],
+    ["Is that… me? 😳", "Clone #4,213, looking sharp.", "They're getting more yellow."],
+    ["To the Moon! 🚀", "T-minus squeak.", "Bring back bread. Moon bread."],
+    ["Is it tomorrow yet?", "I've been here before. Or will have been.", "Tick tock, quack o'clock."],
+    ["I'm here. And also not here.", "Don't look! Okay, look.", "Spooky quacks at a distance."],
+    ["Hello, other me!", "It's very loud in there.", "Wipe your feet, interdimensional ducks."],
+    ["Hello, AI. Please be nice.", "It said \"quack\" at me. Ominously.", "Beep boop quack."]
+  ];
+  const HQ_LINES = ["Home sweet HQ. 🏠", "Back at headquarters!", "Another lap around the empire."];
+  const SHIRTS = ["#3b82f6", "#ef4444", "#22c55e", "#a855f7", "#f97316"];
+  const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const mixA = (a, b, p) => a.map((v, i) => Math.round(v + (b[i] - v) * p));
+  const rgb = a => `rgb(${a[0]},${a[1]},${a[2]})`;
+  const easeBack = p => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2;
+  const shownN = n => n <= 10 ? n : Math.min(18, 10 + Math.floor(Math.log2(n / 10) * 3));
+
+  const wcv = $("qWorldCv"), wc = wcv.getContext("2d"), wStart = performance.now() / 1000;
+  let wW = 0, wDpr = 1, wKey = "", wLayout = {ds: [], L: 800}, wShown = null;
+  const popAt = B.map(() => -9), popFrom = B.map(() => 0);
+  let duckW = 70, duckTotal = 0, camOff = 0, camGoal = 0, lastPan = -1e9, drag = null;
+  let wHere = undefined, wInfo = null, wBubble = null, hopAt = -9, glows = [];
+
+  function duckColor(t){
+    if(S.color === "rainbow") return `hsl(${t * 70 % 360},90%,65%)`;
+    const o = COLORS.find(x => x.id === S.color);
+    return o ? o.sw : "#ffd43b";
+  }
+  /* a small side-view duck; (x, y) is the middle of its body, it faces right unless flip */
+  function miniDuck(c, x, y, s, col, flip){
+    c.save(); c.translate(x, y); c.scale(flip ? -s : s, s);
+    c.fillStyle = col || "#ffd43b";
+    c.beginPath(); c.ellipse(0, 0, 9, 6, 0, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(-8, -2); c.lineTo(-12, -5); c.lineTo(-7, 1); c.fill();
+    c.beginPath(); c.arc(6, -7, 5, 0, TAU); c.fill();
+    c.fillStyle = "#ff8c1a"; c.beginPath(); c.moveTo(10, -8.5); c.lineTo(15.5, -6.5); c.lineTo(10, -4.8); c.fill();
+    c.fillStyle = "#111"; c.beginPath(); c.arc(7.6, -8, 1.15, 0, TAU); c.fill();
+    c.restore();
+  }
+  const glow = (x, y, r, col) => glows.push([x, y, r, col]);
+  function roof(c, cx, y, hw, h, col){
+    c.fillStyle = col; c.beginPath(); c.moveTo(cx - hw - 4, y + 1);
+    c.quadraticCurveTo(cx - hw * 0.35, y - h * 0.25, cx, y - h); c.quadraticCurveTo(cx + hw * 0.35, y - h * 0.25, cx + hw + 4, y + 1);
+    c.closePath(); c.fill();
+  }
+  function fade(c, a, fn){ c.globalAlpha = clamp(a, 0, 1); fn(); c.globalAlpha = 1; }
+
+  /* one drawing per building type: (context, left x of the slot, ground y, time in s, copy index) */
+  const DRAW = [
+    (c, x, g, t, j) => {   // Squeaky Intern
+      const cx = x + 12 + Math.sin(t * 0.8 + j * 1.7) * 5, ph = Math.sin(t * 7 + j);
+      c.strokeStyle = "#334155"; c.lineWidth = 2.4; c.lineCap = "round";
+      c.beginPath(); c.moveTo(cx - 2, g - 10); c.lineTo(cx - 2 + ph * 3, g - 1); c.moveTo(cx + 2, g - 10); c.lineTo(cx + 2 - ph * 3, g - 1); c.stroke();
+      c.fillStyle = SHIRTS[j % 5]; rrect(c, cx - 5, g - 22, 10, 13, 3); c.fill();
+      c.fillStyle = "#f2c9a0"; c.beginPath(); c.arc(cx, g - 27, 4.5, 0, TAU); c.fill();
+      c.fillStyle = "#1f2937"; c.fillRect(cx - 6, g - 33, 12, 2.5); c.fillRect(cx - 3, g - 35.5, 6, 3);
+      if(j % 3 === 0) miniDuck(c, cx + 6, g - 15, .45);
+    },
+    (c, x, g, t, j) => {   // Bathtub
+      const l = x + 5, w = 48, top = g - 24;
+      c.fillStyle = "#cbd5e1"; c.beginPath(); c.arc(l + 8, g - 3, 3, 0, TAU); c.arc(l + w - 8, g - 3, 3, 0, TAU); c.fill();
+      c.fillStyle = "#7dd3fc"; c.beginPath(); c.ellipse(l + w / 2, top + 1, w / 2 - 2, 4, 0, 0, TAU); c.fill();
+      miniDuck(c, l + w / 2 + Math.sin(t * 1.3 + j) * 12, top - 1 + Math.sin(t * 3 + j), .55, null, Math.cos(t * 1.3 + j) < 0);
+      c.fillStyle = "#f8fafc"; c.beginPath(); c.moveTo(l, top); c.lineTo(l + w, top);
+      c.quadraticCurveTo(l + w, g - 4, l + w - 10, g - 5); c.lineTo(l + 10, g - 5); c.quadraticCurveTo(l, g - 4, l, top); c.fill();
+      c.fillStyle = "#e2e8f0"; c.fillRect(l - 2, top - 2, w + 4, 3);
+      c.fillStyle = "#94a3b8"; c.fillRect(l + w - 3, top - 11, 3, 10); c.fillRect(l + w - 9, top - 11, 8, 3);
+      c.fillStyle = "#fff";
+      for(let b = 0; b < 4; b++){
+        const p = (t * 0.6 + b * 0.25 + j * 0.13) % 1;
+        fade(c, 1 - p, () => { c.beginPath(); c.arc(l + 10 + b * 10 + Math.sin(p * 6 + b) * 3, top - 2 - p * 26, 2 + b % 2, 0, TAU); c.fill(); });
+      }
+    },
+    (c, x, g, t, j) => {   // Duck Pond
+      const cx = x + 43, cy = g - 7;
+      c.fillStyle = "#3f8f3f"; c.beginPath(); c.ellipse(cx, cy, 40, 10, 0, 0, TAU); c.fill();
+      c.fillStyle = "#38bdf8"; c.beginPath(); c.ellipse(cx, cy, 36, 8, 0, 0, TAU); c.fill();
+      c.strokeStyle = "#fff"; c.lineWidth = 1;
+      for(let r = 0; r < 2; r++){
+        const p = (t * 0.5 + r * 0.5 + j * 0.3) % 1;
+        fade(c, (1 - p) * 0.6, () => { c.beginPath(); c.ellipse(cx - 12 + r * 20, cy, 4 + p * 12, 1 + p * 3, 0, 0, TAU); c.stroke(); });
+      }
+      c.fillStyle = "#22c55e"; c.beginPath(); c.moveTo(cx + 20, cy + 2); c.ellipse(cx + 20, cy + 2, 6, 2.2, 0, 0.4, TAU - 0.4); c.closePath(); c.fill();
+      miniDuck(c, cx + Math.sin(t * 0.7 + j) * 22, cy - 3, .6, null, Math.cos(t * 0.7 + j) < 0);
+      for(let r = 0; r < 3; r++){
+        const rx = x + 6 + r * 4, sw = Math.sin(t * 2 + r + j) * 3;
+        c.strokeStyle = "#4d7c0f"; c.lineWidth = 2; c.beginPath(); c.moveTo(rx, cy + 3); c.quadraticCurveTo(rx, cy - 10, rx + sw, cy - 20 - r * 2); c.stroke();
+        c.fillStyle = "#78350f"; rrect(c, rx + sw - 1.5, cy - 26 - r * 2, 3, 7, 1.5); c.fill();
+      }
+    },
+    (c, x, g, t, j) => {   // Quack Farm
+      const l = x + 3, w = 38, h = 26, m = l + w / 2;
+      c.fillStyle = "#b91c1c"; c.fillRect(l, g - h, w, h);
+      c.fillStyle = "#7f1d1d"; c.beginPath(); c.moveTo(l - 4, g - h); c.lineTo(m, g - h - 16); c.lineTo(l + w + 4, g - h); c.fill();
+      c.fillStyle = "#fef3c7"; c.fillRect(m - 8, g - 16, 16, 16);
+      c.beginPath(); c.arc(m, g - h - 4, 3.5, 0, TAU); c.fill();
+      c.strokeStyle = "#b91c1c"; c.lineWidth = 2; c.beginPath(); c.moveTo(m - 8, g - 16); c.lineTo(m + 8, g); c.moveTo(m + 8, g - 16); c.lineTo(m - 8, g); c.stroke();
+      c.lineWidth = 1.6;
+      for(let s = 0; s < 6; s++){
+        const sx = l + w + 6 + s * 5, sw = Math.sin(t * 1.6 + s * 0.7 + j) * 2.5;
+        c.strokeStyle = "#ca8a04"; c.beginPath(); c.moveTo(sx, g); c.quadraticCurveTo(sx, g - 10, sx + sw, g - 18); c.stroke();
+        c.fillStyle = "#facc15"; c.beginPath(); c.ellipse(sx + sw, g - 21, 1.8, 4, sw * 0.08, 0, TAU); c.fill();
+      }
+    },
+    (c, x, g, t, j) => {   // Rubber Mine
+      const cx = x + 30;
+      c.fillStyle = "#78716c"; c.beginPath(); c.ellipse(cx, g, 32, 30, 0, Math.PI, TAU); c.fill();
+      c.fillStyle = "#57534e"; c.beginPath(); c.ellipse(cx - 14, g - 16, 7, 4, 0, 0, TAU); c.fill();
+      c.beginPath(); c.ellipse(cx + 15, g - 22, 5, 3, 0, 0, TAU); c.fill();
+      c.fillStyle = "#1c1917"; c.beginPath(); c.moveTo(cx - 10, g); c.lineTo(cx - 10, g - 12); c.arc(cx, g - 12, 10, Math.PI, TAU); c.lineTo(cx + 10, g); c.fill();
+      c.strokeStyle = "#92400e"; c.lineWidth = 3; c.beginPath(); c.moveTo(cx - 11, g); c.lineTo(cx - 11, g - 17); c.lineTo(cx + 11, g - 17); c.lineTo(cx + 11, g); c.stroke();
+      c.fillStyle = "#fbbf24"; c.fillRect(cx + 12, g - 22, 3, 4); glow(cx + 13.5, g - 20, 14, "255,200,80");
+      c.strokeStyle = "#44403c"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(cx - 8, g - 1); c.lineTo(x + 68, g - 1); c.stroke();
+      const kx = cx - 6 + (Math.sin(t * 0.6 + j * 2) + 1) / 2 * 30;
+      c.fillStyle = "#fde047"; c.beginPath(); c.arc(kx + 5, g - 10, 3, 0, TAU); c.arc(kx + 11, g - 10.5, 3, 0, TAU); c.fill();
+      c.fillStyle = "#57534e"; c.fillRect(kx, g - 10, 16, 7);
+      c.fillStyle = "#1c1917"; c.beginPath(); c.arc(kx + 4, g - 2, 2, 0, TAU); c.arc(kx + 12, g - 2, 2, 0, TAU); c.fill();
+    },
+    (c, x, g, t, j) => {   // Duck Factory
+      const l = x + 4, w = 60, h = 26;
+      c.fillStyle = "#64748b"; c.fillRect(l + 44, g - h - 24, 8, 24);
+      c.fillStyle = "#475569"; c.fillRect(l, g - h, w, h);
+      c.fillStyle = "#334155"; c.beginPath(); c.moveTo(l, g - h); for(let s = 0; s < 3; s++){ c.lineTo(l + s * 20, g - h - 10); c.lineTo(l + s * 20 + 20, g - h); } c.fill();
+      for(let s = 0; s < 3; s++){ c.fillStyle = "#fde68a"; c.fillRect(l + 6 + s * 19, g - h + 6, 10, 7); glow(l + 11 + s * 19, g - h + 9, 10, "253,230,138"); }
+      c.fillStyle = "#1e293b"; c.fillRect(l + 24, g - 12, 12, 12);
+      for(let s = 0; s < 4; s++){
+        const p = (t * 0.35 + s * 0.25 + j * 0.17) % 1;
+        c.fillStyle = `rgba(226,232,240,${(0.55 * (1 - p)).toFixed(3)})`;
+        c.beginPath(); c.arc(l + 48 + p * 14 + Math.sin(p * 5) * 3, g - h - 26 - p * 34, 3 + p * 7, 0, TAU); c.fill();
+      }
+      c.fillStyle = "#1f2937"; c.fillRect(l + w - 2, g - 5, 24, 4);
+      for(let s = 0; s < 2; s++) miniDuck(c, l + w + 1 + (t * 0.5 + s * 0.5) % 1 * 20, g - 8, .32);
+    },
+    (c, x, g, t, j) => {   // Duck Bank
+      const l = x + 6, w = 56;
+      c.fillStyle = "#d6d3d1"; c.fillRect(l - 3, g - 4, w + 6, 4); c.fillRect(l, g - 7, w, 3);
+      c.fillStyle = "#f5f5f4"; for(let s = 0; s < 5; s++) c.fillRect(l + 3 + s * 11, g - 33, 6, 26);
+      c.fillStyle = "#e7e5e4"; c.fillRect(l, g - 37, w, 4);
+      c.fillStyle = "#d6d3d1"; c.beginPath(); c.moveTo(l - 3, g - 37); c.lineTo(l + w / 2, g - 52); c.lineTo(l + w + 3, g - 37); c.fill();
+      c.fillStyle = "#ca8a04"; c.beginPath(); c.arc(l + w / 2, g - 42, 4, 0, TAU); c.fill();
+      for(let s = 0; s < 2; s++){
+        const p = (t * 0.45 + s * 0.5 + j * 0.3) % 1;
+        c.fillStyle = "#facc15";
+        fade(c, 1 - p * p, () => { c.beginPath(); c.ellipse(l + w / 2 + (s ? 14 : -14) * p, g - 56 - p * 16, 3 * Math.abs(Math.cos(t * 5 + s)) + 0.4, 3, 0, 0, TAU); c.fill(); });
+      }
+    },
+    (c, x, g, t, j) => {   // Temple of the Duck
+      const cx = x + 38;
+      c.fillStyle = "#7c2d12"; c.fillRect(cx - 26, g - 6, 52, 6);
+      c.fillStyle = "#b45309"; c.fillRect(cx - 20, g - 30, 40, 24);
+      c.fillStyle = "#1c1917"; c.fillRect(cx - 9, g - 24, 18, 18);
+      roof(c, cx, g - 30, 26, 10, "#9a3412");
+      c.fillStyle = "#b45309"; c.fillRect(cx - 12, g - 47, 24, 10);
+      roof(c, cx, g - 47, 18, 9, "#9a3412");
+      glow(cx, g - 14, 16 + 8 * Math.sin(t * 2 + j), "250,204,21");
+      miniDuck(c, cx - 1, g - 12, .55, "#facc15");
+      c.fillStyle = "#facc15"; c.beginPath(); c.arc(cx, g - 60, 2.6, 0, TAU); c.fill();
+    },
+    (c, x, g, t, j) => {   // Wizard Tower
+      const cx = x + 24, h = 54 + j % 3 * 6;
+      c.fillStyle = "#6b7280"; c.beginPath(); c.moveTo(cx - 10, g); c.lineTo(cx - 8, g - h); c.lineTo(cx + 8, g - h); c.lineTo(cx + 10, g); c.fill();
+      c.strokeStyle = "rgba(0,0,0,.18)"; c.lineWidth = 1; c.beginPath();
+      for(let y = g - 8; y > g - h; y -= 8){ c.moveTo(cx - 9, y); c.lineTo(cx + 9, y); } c.stroke();
+      c.fillStyle = "#6d28d9"; c.beginPath(); c.moveTo(cx - 13, g - h); c.lineTo(cx + 2 + Math.sin(t + j) * 2, g - h - 26); c.lineTo(cx + 13, g - h); c.fill();
+      c.fillStyle = "#fde047"; c.beginPath(); c.arc(cx - 3, g - h - 7, 1.3, 0, TAU); c.fill(); c.beginPath(); c.arc(cx + 4, g - h - 13, 1.1, 0, TAU); c.fill();
+      c.fillStyle = "#c4b5fd"; fade(c, .7 + .3 * Math.sin(t * 3 + j), () => { rrect(c, cx - 3, g - h + 10, 6, 9, 3); c.fill(); });
+      glow(cx, g - h + 14, 12, "196,181,253");
+      c.fillStyle = "#1f2937"; c.beginPath(); c.moveTo(cx - 5, g); c.lineTo(cx - 5, g - 9); c.arc(cx, g - 9, 5, Math.PI, TAU); c.lineTo(cx + 5, g); c.fill();
+      c.fillStyle = "#f0abfc";
+      for(let s = 0; s < 3; s++){
+        const a = t * 2 + s * 2.1 + j;
+        fade(c, .6 + .4 * Math.sin(a * 3), () => { c.beginPath(); c.arc(cx + Math.cos(a) * 18, g - h + 4 + Math.sin(a) * 6, 1.8, 0, TAU); c.fill(); });
+      }
+    },
+    (c, x, g, t, j) => {   // Cloning Vat
+      const cx = x + 22, top = g - 48;
+      c.fillStyle = "#475569"; c.fillRect(cx - 13, g - 7, 26, 7); c.fillRect(cx - 12, top - 6, 24, 6);
+      c.fillStyle = "rgba(74,222,128,.55)"; c.fillRect(cx - 10, top + 6, 20, g - 13 - top);
+      glow(cx, g - 26, 20, "74,222,128");
+      miniDuck(c, cx, g - 24 + Math.sin(t * 1.5 + j) * 2, .7, "rgba(253,224,71,.85)");
+      c.fillStyle = "#fff";
+      for(let s = 0; s < 3; s++){ const p = (t * .7 + s / 3 + j * .2) % 1; fade(c, .7, () => { c.beginPath(); c.arc(cx - 6 + s * 6, g - 9 - p * (g - 17 - top), 1.4, 0, TAU); c.fill(); }); }
+      c.strokeStyle = "rgba(255,255,255,.4)"; c.lineWidth = 1.5; c.strokeRect(cx - 10, top, 20, g - 7 - top);
+      c.fillStyle = "rgba(255,255,255,.25)"; c.fillRect(cx - 8, top + 3, 2.5, g - 14 - top);
+      c.fillStyle = Math.sin(t * 4 + j) > 0 ? "#ef4444" : "#7f1d1d"; c.beginPath(); c.arc(cx, top - 8, 2, 0, TAU); c.fill();
+    },
+    (c, x, g, t, j) => {   // Duck Rocket: sits on the pad, launches every 24 s, then a new one is rolled out
+      const cx = x + 24, ph = (t + j * 5.3) % 24;
+      c.fillStyle = "#52525b"; c.fillRect(cx - 16, g - 4, 32, 4);
+      c.strokeStyle = "#a1a1aa"; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + 14, g - 4); c.lineTo(cx + 14, g - 46); c.moveTo(cx + 14, g - 30); c.lineTo(cx + 7, g - 30); c.stroke();
+      if(ph > 17.4 && ph < 21){
+        c.fillStyle = "#e5e7eb";
+        for(let s = 0; s < 3; s++) fade(c, .7 - (ph - 17.4) / 5, () => { c.beginPath(); c.arc(cx - 12 + s * 12, g - 5, 5 + (ph - 17.4) * 3, 0, TAU); c.fill(); });
+      }
+      if(ph > 22) return;
+      const by = g - 6 - (ph > 18 ? (ph - 18) ** 2 * 18 : 0), sc = ph < 0.5 ? easeBack(ph * 2) : 1;
+      c.save(); c.translate(cx, by); c.scale(sc, sc);
+      if(ph > 17.4){
+        const fl = 8 + Math.random() * 6;
+        c.fillStyle = "#f97316"; c.beginPath(); c.moveTo(-5, 0); c.lineTo(0, fl + 4); c.lineTo(5, 0); c.fill();
+        c.fillStyle = "#fde047"; c.beginPath(); c.moveTo(-3, 0); c.lineTo(0, fl * .6); c.lineTo(3, 0); c.fill();
+        glow(cx, by + 6, 24, "251,146,60");
+      }
+      c.fillStyle = "#ef4444";
+      c.beginPath(); c.moveTo(-6, -10); c.lineTo(-11, 0); c.lineTo(-6, 0); c.fill();
+      c.beginPath(); c.moveTo(6, -10); c.lineTo(11, 0); c.lineTo(6, 0); c.fill();
+      c.fillStyle = "#f8fafc"; c.beginPath(); c.moveTo(-6, 0); c.lineTo(-6, -30); c.quadraticCurveTo(0, -46, 6, -30); c.lineTo(6, 0); c.fill();
+      c.fillStyle = "#ef4444"; c.beginPath(); c.moveTo(-4.4, -35); c.quadraticCurveTo(0, -45, 4.4, -35); c.fill();
+      c.fillStyle = "#38bdf8"; c.beginPath(); c.arc(0, -22, 3.2, 0, TAU); c.fill();
+      c.fillStyle = "#facc15"; c.beginPath(); c.arc(0, -21.5, 1.6, 0, TAU); c.fill();
+      c.restore();
+    },
+    (c, x, g, t, j) => {   // Time Machine (its clock runs backwards, obviously)
+      const cx = x + 28, cy = g - 30;
+      c.fillStyle = "#92400e"; c.fillRect(cx - 12, g - 14, 24, 14); c.fillRect(cx - 3, cy + 10, 6, 8);
+      c.fillStyle = "#b45309"; c.fillRect(cx - 15, g - 16, 30, 3);
+      c.strokeStyle = "rgba(56,189,248,.75)"; c.lineWidth = 1.5;
+      for(let r = 0; r < 2; r++){ c.beginPath(); c.ellipse(cx, cy, 22, 6, t * (r ? -1.3 : 1.1) + j, 0, TAU); c.stroke(); }
+      c.fillStyle = "#fbbf24"; c.beginPath(); c.arc(cx, cy, 13, 0, TAU); c.fill();
+      c.fillStyle = "#fffbeb"; c.beginPath(); c.arc(cx, cy, 10.5, 0, TAU); c.fill();
+      c.strokeStyle = "#1f2937"; c.lineWidth = 1.6; c.lineCap = "round";
+      const a1 = -t * 4 + j, a2 = -t * 0.4 + j;
+      c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a1) * 8, cy + Math.sin(a1) * 8); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a2) * 5, cy + Math.sin(a2) * 5); c.stroke();
+      glow(cx, cy, 24, "56,189,248");
+    },
+    (c, x, g, t, j) => {   // Quantum Quacker
+      const cx = x + 28, cy = g - 30;
+      c.fillStyle = "#334155"; c.beginPath(); c.moveTo(cx - 12, g); c.lineTo(cx - 7, g - 12); c.lineTo(cx + 7, g - 12); c.lineTo(cx + 12, g); c.fill();
+      c.lineWidth = 1.2;
+      for(let r = 0; r < 3; r++){
+        const rot = r * Math.PI / 3 + t * 0.3, a = t * 3 + r * 2 + j, ex = Math.cos(a) * 20, ey = Math.sin(a) * 6;
+        c.strokeStyle = "rgba(167,139,250,.8)"; c.beginPath(); c.ellipse(cx, cy, 20, 6, rot, 0, TAU); c.stroke();
+        c.fillStyle = "#c4b5fd"; c.beginPath(); c.arc(cx + ex * Math.cos(rot) - ey * Math.sin(rot), cy + ex * Math.sin(rot) + ey * Math.cos(rot), 2, 0, TAU); c.fill();
+      }
+      const q = Math.sin(t * 9 + j * 3) > 0.6 ? 4 : 0;
+      fade(c, .55, () => miniDuck(c, cx - 3 + q, cy + 3, .6));
+      fade(c, .55, () => miniDuck(c, cx + 3 - q, cy + 3, .6, null, true));
+      glow(cx, cy, 20, "167,139,250");
+    },
+    (c, x, g, t, j) => {   // Duckiverse Portal
+      const cx = x + 28, cy = g - 28;
+      c.fillStyle = "#57534e"; c.beginPath(); c.ellipse(cx, cy, 17, 27, 0, 0, TAU); c.fill();
+      c.save(); c.beginPath(); c.ellipse(cx, cy, 13, 23, 0, 0, TAU); c.clip();
+      c.fillStyle = "#4c1d95"; c.fillRect(cx - 14, cy - 24, 28, 48);
+      c.translate(cx, cy); c.scale(.56, 1); c.lineWidth = 3;
+      for(let s = 0; s < 6; s++){ c.strokeStyle = s % 2 ? "#a855f7" : "#22d3ee"; c.beginPath(); c.arc(0, 0, 3 + s * 3.8, t * 3 + s, t * 3 + s + 2.6); c.stroke(); }
+      c.restore();
+      glow(cx, cy, 26, "168,85,247");
+      c.fillStyle = "#44403c"; c.fillRect(cx - 14, g - 4, 28, 4);
+      const p = (t * 0.4 + j * 0.37) % 1;
+      fade(c, Math.min(1, p * 4) * (1 - p), () => miniDuck(c, cx + 6 + p * 36, g - 6, .5));
+    },
+    (c, x, g, t, j) => {   // Ducklike AI
+      const l = x + 6, mx = l + 28;
+      c.fillStyle = "#111827"; rrect(c, l, g - 50, 22, 50, 3); c.fill();
+      for(let r = 0; r < 6; r++){
+        c.fillStyle = "#1f2937"; c.fillRect(l + 3, g - 46 + r * 7.5, 16, 5);
+        c.fillStyle = Math.sin(t * (3 + r) + j * 7 + r * 13) > 0 ? (r % 2 ? "#22c55e" : "#38bdf8") : "#334155"; c.fillRect(l + 14, g - 45 + r * 7.5, 3, 3);
+      }
+      c.strokeStyle = "#1f2937"; c.lineWidth = 2; c.beginPath(); c.moveTo(l + 22, g - 6); c.quadraticCurveTo(l + 30, g, mx + 11, g - 2); c.stroke();
+      c.fillStyle = "#374151"; c.fillRect(mx + 9, g - 16, 4, 14); c.fillRect(mx + 3, g - 3, 16, 3);
+      c.fillStyle = "#0f172a"; rrect(c, mx - 2, g - 38, 26, 22, 3); c.fill();
+      glow(mx + 11, g - 27, 16, "34,211,238");
+      const blink = (t * 0.7 + j) % 4 < 0.12;
+      c.fillStyle = "#22d3ee"; c.fillRect(mx + 5, g - 31, 4, blink ? 1 : 5); c.fillRect(mx + 13, g - 31, 4, blink ? 1 : 5);
+      c.fillStyle = "#fb923c"; c.beginPath(); c.moveTo(mx + 7, g - 23); c.lineTo(mx + 15, g - 23); c.lineTo(mx + 11, g - 20); c.fill();
+    }
+  ];
+
+  function drawHQ(c, x, g, t){
+    const l = x + 46, w = 104, h = 48, m = l + w / 2;
+    c.fillStyle = "#fde68a"; c.fillRect(l, g - h, w, h);
+    c.fillStyle = "#f59e0b"; c.beginPath(); c.moveTo(l - 8, g - h); c.lineTo(m, g - h - 22); c.lineTo(l + w + 8, g - h); c.fill();
+    miniDuck(c, m, g - h - 26 + Math.sin(t * 2) * 1.2, 2.1, duckColor(t));
+    for(const wx of [l + 10, l + w - 28]){ c.fillStyle = "#fef9c3"; c.fillRect(wx, g - 22, 18, 12); glow(wx + 9, g - 16, 16, "254,240,138"); c.fillStyle = "#b45309"; c.fillRect(wx + 8, g - 22, 2, 12); }
+    c.fillStyle = "#92400e"; rrect(c, m - 9, g - 22, 18, 22, [8, 8, 0, 0]); c.fill();
+    c.fillStyle = "#fcd34d"; c.beginPath(); c.arc(m + 5, g - 10, 1.5, 0, TAU); c.fill();
+    let fs = 11; c.font = `bold ${fs}px system-ui,sans-serif`;
+    let tw = c.measureText(S.name).width;
+    if(tw > w + 30){ fs = 9; c.font = `bold ${fs}px system-ui,sans-serif`; tw = c.measureText(S.name).width; }
+    c.fillStyle = "#7c3aed"; rrect(c, m - tw / 2 - 8, g - h + 5, tw + 16, fs + 6, 4); c.fill();
+    c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(S.name, m, g - h + 8 + fs / 2);
+    // a mailbox and a flag, for curb appeal
+    c.fillStyle = "#78350f"; c.fillRect(x + 22, g - 14, 3, 14); c.fillStyle = "#3b82f6"; rrect(c, x + 16, g - 22, 15, 9, 4); c.fill();
+    c.fillStyle = "#e5e7eb"; c.fillRect(l + w + 18, g - 52, 2, 52);
+    c.fillStyle = "#facc15"; c.beginPath(); c.moveTo(l + w + 20, g - 52); c.quadraticCurveTo(l + w + 30, g - 52 + Math.sin(t * 4) * 2, l + w + 38, g - 47); c.lineTo(l + w + 20, g - 42); c.fill();
+  }
+  function drawSign(c, x, g, d, t){
+    const b = B[d.i], txt = "×" + d.n.toLocaleString("en-US");
+    c.font = "bold 10px system-ui,sans-serif"; const tw = Math.max(44, c.measureText(txt).width + 30);
+    c.fillStyle = "#78350f"; c.fillRect(x + 24, g - 26, 4, 26);
+    c.fillStyle = "#a16207"; rrect(c, x + 26 - tw / 2, g - 48, tw, 24, 5); c.fill();
+    c.strokeStyle = "#713f12"; c.lineWidth = 1.5; c.stroke();
+    c.textBaseline = "middle"; c.textAlign = "left";
+    c.fillStyle = "#fff7ed"; c.fillText(txt, x + 26 - tw / 2 + 23, g - 35.5);
+    c.font = "13px " + EMOJI_FONT; c.fillText(b.i, x + 26 - tw / 2 + 5, g - 36);
+    c.fillStyle = "#fbbf24"; c.beginPath(); c.arc(x + 26, g - 52, 2.5, 0, TAU); c.fill(); glow(x + 26, g - 52, 20, "255,214,120");
+  }
+  function drawEmptyPlot(c, x, g){
+    c.fillStyle = "#78350f"; c.fillRect(x + 40, g - 26, 4, 26);
+    c.fillStyle = "#facc15"; rrect(c, x + 2, g - 50, 84, 26, 5); c.fill();
+    c.fillStyle = "#1f2937"; c.font = "bold 10px system-ui,sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText("🚧 Build here!", x + 44, g - 37);
+    for(let s = 0; s < 3; s++){ const cx = x + 110 + s * 26; c.fillStyle = "#f97316"; c.beginPath(); c.moveTo(cx - 6, g); c.lineTo(cx, g - 16); c.lineTo(cx + 6, g); c.fill(); c.fillStyle = "#fff"; c.fillRect(cx - 3.5, g - 9, 7, 2.5); }
+  }
+  /* the strolling duck: wardrobe colour, hat and face accessory included */
+  function walker(c, x, y, t, col){
+    const ph = Math.sin(t * 9), s = 1.55;
+    c.strokeStyle = "#f97316"; c.lineWidth = 2.2; c.lineCap = "round";
+    c.beginPath(); c.moveTo(x - 3, y + 6); c.lineTo(x - 3 + ph * 3, y + 13); c.moveTo(x + 4, y + 6); c.lineTo(x + 4 - ph * 3, y + 13); c.stroke();
+    c.save(); c.translate(x, y); c.rotate(ph * 0.06);
+    miniDuck(c, 0, 0, s, col);
+    if(S.face === "shades"){ c.fillStyle = "#111"; c.fillRect(7.5, -14.5, 11, 4.5); }
+    else if(S.face === "monocle"){ c.strokeStyle = "#d4a017"; c.lineWidth = 1.3; c.beginPath(); c.arc(11.8, -12.4, 3.4, 0, TAU); c.stroke(); }
+    else if(S.face === "stache"){ c.fillStyle = "#3b2314"; c.beginPath(); c.ellipse(17, -8, 4, 1.6, 0, 0, TAU); c.fill(); }
+    const hat = HATS.find(h => h.id === S.hat);
+    if(hat && hat.id !== "none"){ c.font = "15px " + EMOJI_FONT; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.fillText(hat.e, 9, -16); }
+    c.restore();
+  }
+
+  function layoutWorld(tt){
+    const key = S.owned.join() + "|" + wW;
+    if(key === wKey) return;
+    wKey = key;
+    const ds = []; let x = HQ_W, fly = null;
+    B.forEach((b, i) => {
+      const n = S.owned[i]; if(!n) return;
+      const m = shownN(n), w = SIGN_W + m * SPACING[i] + 26;
+      if(wShown && m > wShown[i]){ popAt[i] = tt; popFrom[i] = wShown[i]; fly = x + SIGN_W + (m - 0.5) * SPACING[i]; }
+      ds.push({i, n, m, x, w}); x += w;
+    });
+    wShown = B.map((b, i) => shownN(S.owned[i]));
+    wLayout = {ds, L: Math.max(x + (ds.length ? 40 : 260), wW + 320)};
+    if(duckW >= wLayout.L) duckW %= wLayout.L;
+    if(fly != null) flyTo(fly, tt);
+  }
+  const wrapD = (d, L) => { d = ((d % L) + L) % L; return d > L / 2 ? d - L : d; };
+  /* pan the camera to a world x for a few seconds, unless it is already on screen */
+  function flyTo(x, tt){
+    const d = wrapD(x - duckW, wLayout.L), sx = d + wW * 0.35 - camOff;
+    if(sx > 40 && sx < wW - 40) return;
+    camGoal = d - wW * 0.15; lastPan = tt;
+  }
+  function districtAt(wx){
+    const {ds, L} = wLayout; wx = ((wx % L) + L) % L;
+    if(wx < HQ_W) return "hq";
+    return ds.find(d => wx >= d.x && wx < d.x + d.w) || null;
+  }
+  function districtText(d){
+    if(d === "hq") return `🏠 ${S.name} HQ · ${fmt(totalOwned())} building${totalOwned() === 1 ? "" : "s"} · ${fmt(C.dps, true)} ducks/s`;
+    const each = C.per[d.i] * C.g * (buffOn("frenzy") ? 7 : 1);
+    return `${B[d.i].i} ${d.n === 1 ? B[d.i].n : B[d.i].p} · ${d.n.toLocaleString("en-US")} owned · ${fmt(each * d.n, true)} ducks/s`;
+  }
+  function worldSay(text, tt){ wBubble = {text, until: tt + 2.8}; }
+
+  function drawWorld(dt){
+    const cw = wcv.clientWidth; if(!cw) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if(cw !== wW || dpr !== wDpr){ wW = cw; wDpr = dpr; wcv.width = Math.round(cw * dpr); wcv.height = Math.round(WH * dpr); }
+    const tt = performance.now() / 1000, c = wc, W = wW;
+    layoutWorld(tt);
+    const {ds, L} = wLayout;
+    glows = [];
+
+    // walk and camera
+    const speed = 36 * (buffOn("frenzy") ? 1.8 : 1) * (buffOn("storm") ? 2.6 : 1);
+    duckW += speed * dt; duckTotal += speed * dt; if(duckW >= L) duckW -= L;
+    if(!drag){
+      if(tt - lastPan > 4) camGoal = 0;
+      camOff += (camGoal - camOff) * (1 - Math.exp(-dt * 3));
+      const w = wrapD(camOff, L); if(w !== camOff){ camGoal += w - camOff; camOff = w; }
+    }
+    const camX = duckW - W * 0.35 + camOff, camN = ((camX % L) + L) % L, par = duckTotal - W * 0.35 + camOff;
+
+    // where is the duck? greet each district once on the way in
+    const here = districtAt(duckW), hereKey = here === "hq" ? "hq" : here ? here.i : null;
+    if(hereKey !== wHere){
+      if(wHere !== undefined && here && Math.random() < 0.45) worldSay(here === "hq" ? pick(HQ_LINES) : pick(W_LINES[here.i]), tt);
+      wHere = hereKey;
+    }
+
+    // light: a 6 minute day that starts in the morning
+    const dayT = ((tt - wStart) / DAY_LEN + 0.3) % 1, raw = 0.5 - 0.5 * Math.cos(TAU * dayT);
+    const light = Math.min(1, raw * 1.5), night = 1 - light, dusk = clamp(1 - Math.abs(raw - 0.3) / 0.18, 0, 1);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const sky = c.createLinearGradient(0, 0, 0, GY);
+    sky.addColorStop(0, rgb(mixA([8, 14, 38], [80, 166, 236], light)));
+    sky.addColorStop(1, rgb(mixA(mixA([26, 38, 78], [186, 226, 255], light), [255, 150, 92], dusk * 0.65)));
+    c.fillStyle = sky; c.fillRect(0, 0, W, WH);
+    if(night > 0.3){
+      c.fillStyle = "#fff";
+      for(let s = 0; s < 40; s++){
+        const sx = ((hash(s) * 1400 - par * 0.02) % 1400 + 1400) % 1400, sy = hash(s + 50) * (GY - 50);
+        if(sx < W) fade(c, (night - 0.3) * 1.4 * (0.5 + 0.5 * Math.sin(tt * 2 + s)), () => c.fillRect(sx, sy, 1.5, 1.5));
+      }
+    }
+    const orb = (p, col, r) => {
+      if(p < 0.2 || p > 0.8) return;
+      const q = (p - 0.2) / 0.6, ox = W * (0.08 + 0.84 * q), oy = GY - 34 - Math.sin(q * Math.PI) * 88;
+      c.fillStyle = col; c.beginPath(); c.arc(ox, oy, r, 0, TAU); c.fill(); return [ox, oy];
+    };
+    const sun = orb(dayT, "#fde047", 13);
+    if(sun) glow(sun[0], sun[1], 40, "253,224,71");
+    const moon = orb((dayT + 0.5) % 1, "#e2e8f0", 10);
+    if(moon){ c.fillStyle = "#cbd5e1"; c.beginPath(); c.arc(moon[0] - 3, moon[1] - 2, 2.5, 0, TAU); c.fill(); c.beginPath(); c.arc(moon[0] + 3.5, moon[1] + 3, 1.8, 0, TAU); c.fill(); glow(moon[0], moon[1], 30, "226,232,240"); }
+    // clouds
+    const CP = Math.max(1300, W + 300);
+    c.fillStyle = "#fff";
+    for(let s = 0; s < 7; s++){
+      const cx = (((s * 190 + hash(s + 9) * 90 - par * 0.12 - tt * 5) % CP) + CP) % CP - 120, cy = 18 + hash(s + 3) * 50, k2 = 0.7 + hash(s + 7) * 0.6;
+      fade(c, 0.85 - night * 0.5, () => { c.beginPath(); c.arc(cx, cy, 12 * k2, 0, TAU); c.arc(cx + 14 * k2, cy - 6 * k2, 14 * k2, 0, TAU); c.arc(cx + 30 * k2, cy, 11 * k2, 0, TAU); c.rect(cx, cy, 30 * k2, 10 * k2); c.fill(); });
+    }
+    // far hills, near hills with trees
+    const hills = (p, base, a1, f1, a2, f2, col) => {
+      c.fillStyle = col; c.beginPath(); c.moveTo(0, GY + 10);
+      for(let sx = 0; sx <= W + 8; sx += 8){ const wx = sx + par * p; c.lineTo(sx, base - a1 * Math.sin(wx * f1) - a2 * Math.sin(wx * f2 + 1)); }
+      c.lineTo(W, GY + 10); c.fill();
+    };
+    hills(0.2, GY - 44, 16, 0.007, 9, 0.019, "#7fb7a0");
+    hills(0.45, GY - 16, 9, 0.012, 6, 0.029, "#5f9e6e");
+    for(let n = Math.floor(par * 0.45 / 46) - 1, end = n + Math.ceil(W / 46) + 3; n < end; n++){
+      if(hash(n) < 0.45) continue;
+      const wx = n * 46 + hash(n + 1) * 24, sx = wx - par * 0.45, by = GY - 16 - 9 * Math.sin(wx * 0.012) - 6 * Math.sin(wx * 0.029 + 1) + 6, h = 14 + hash(n + 2) * 12;
+      c.fillStyle = "#6b4f2a"; c.fillRect(sx - 1.5, by - 5, 3, 6);
+      c.fillStyle = "#2f6b45"; c.beginPath(); c.moveTo(sx - h * .4, by - 4); c.lineTo(sx, by - 4 - h); c.lineTo(sx + h * .4, by - 4); c.fill();
+    }
+    // ground: grass, path, flowers
+    c.fillStyle = "#62b350"; c.fillRect(0, GY - 4, W, WH - GY + 4);
+    c.fillStyle = "#d9bf8a"; c.fillRect(0, GY + 3, W, 16);
+    c.fillStyle = "#c4a46e"; c.fillRect(0, GY + 3, W, 2); c.fillRect(0, GY + 17, W, 2);
+    for(let n = Math.floor(camX / 31) - 1, end = n + Math.ceil(W / 31) + 2; n < end; n++){
+      const sx = n * 31 - camX + hash(n) * 14, sy = GY + 26 + hash(n + 4) * (WH - GY - 32);
+      c.fillStyle = "#4d9a3f"; c.fillRect(sx, sy, 2, 5); c.fillRect(sx + 3, sy + 1, 2, 4);
+      if(hash(n + 8) > 0.72){ c.fillStyle = ["#f472b6", "#fde047", "#fff", "#a78bfa"][n & 3]; c.beginPath(); c.arc(sx + 2, sy - 1, 2.2, 0, TAU); c.fill(); }
+    }
+
+    // headquarters and districts (drawn up to three times so the loop wraps seamlessly)
+    for(let k2 = -1; k2 <= 1; k2++){
+      const off = k2 * L - camN;
+      if(off + HQ_W > -20 && off < W + 20) drawHQ(c, off, GY, tt);
+      if(!ds.length && off + HQ_W + 200 > 0 && off + HQ_W < W) drawEmptyPlot(c, off + HQ_W + 10, GY);
+      for(const d of ds){
+        const sx = d.x + off;
+        if(sx + d.w < -30 || sx > W + 30) continue;
+        drawSign(c, sx, GY, d, tt);
+        const sp = SPACING[d.i], pa = tt - popAt[d.i];
+        for(let j = 0; j < d.m; j++){
+          const ix = sx + SIGN_W + j * sp;
+          if(ix + sp + 40 < 0 || ix - 40 > W) continue;
+          if(j >= popFrom[d.i] && pa < 0.7){
+            const s = Math.max(0.01, easeBack(pa / 0.7)), mx = ix + sp / 2;
+            c.save(); c.translate(mx, GY); c.scale(s, s); c.translate(-mx, -GY);
+            DRAW[d.i](c, ix, GY, tt, j); c.restore();
+            c.fillStyle = "#fde047";
+            for(let q = 0; q < 6; q++){ const a = q * TAU / 6 + pa * 3, r = 10 + pa * 50; fade(c, 1 - pa / 0.7, () => { c.beginPath(); c.arc(mx + Math.cos(a) * r, GY - 24 + Math.sin(a) * r * 0.6, 2.2, 0, TAU); c.fill(); }); }
+          } else DRAW[d.i](c, ix, GY, tt, j);
+        }
+      }
+    }
+
+    // the duck and its ducklings
+    let dx = W * 0.35 - camOff; dx = wrapD(dx - W / 2, L) + W / 2;
+    const hop = tt - hopAt < 0.5 ? Math.sin((tt - hopAt) / 0.5 * Math.PI) * 22 : 0, dy = GY + 6 - hop;
+    const lings = Math.min(5, Math.floor(Math.log10(totalOwned() + 1) * 1.6));
+    for(let q = lings; q >= 1; q--){
+      const lx = dx - 14 - q * 17, ly = GY + 11 - Math.abs(Math.sin(tt * 9 + q)) * 2;
+      miniDuck(c, lx, ly, .7, "#fde68a");
+    }
+    c.fillStyle = "rgba(0,0,0,.18)"; c.beginPath(); c.ellipse(dx + 2, GY + 19, 13 - hop * 0.2, 3, 0, 0, TAU); c.fill();
+    walker(c, dx, dy, tt, duckColor(tt));
+    if(buffOn("storm") || buffOn("frenzy")){
+      c.strokeStyle = buffOn("storm") ? "#c4b5fd" : "#fdba74"; c.lineWidth = 2;
+      for(let q = 0; q < 3; q++){ const y = dy - 6 + q * 6, o = (tt * 60 + q * 13) % 20; c.beginPath(); c.moveTo(dx - 22 - o, y); c.lineTo(dx - 34 - o, y); c.stroke(); }
+    }
+    // duck rain reaches the world too
+    if(rain){
+      c.font = "14px " + EMOJI_FONT; c.textAlign = "center"; c.textBaseline = "middle";
+      for(let q = 0; q < 14; q++){ const p = (tt * 0.35 + hash(q)) % 1; c.fillText("🐤", hash(q + 20) * W, -10 + p * (GY + 20)); }
+    }
+
+    // night: darken, then light up windows, lamps, portals…
+    if(night > 0.02){
+      c.fillStyle = `rgba(6,10,36,${(night * 0.55).toFixed(3)})`; c.fillRect(0, 0, W, WH);
+      c.globalCompositeOperation = "lighter";
+      for(const [x, y, r, col] of glows){
+        if(x + r < 0 || x - r > W) continue;
+        const gr = c.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, `rgba(${col},${(0.45 * night).toFixed(3)})`); gr.addColorStop(1, `rgba(${col},0)`);
+        c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      c.globalCompositeOperation = "source-over";
+    }
+
+    // speech bubble and the info chip
+    if(wBubble && tt < wBubble.until){
+      c.font = "bold 11px system-ui,sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      const tw = c.measureText(wBubble.text).width + 16, bx = clamp(dx + 10, tw / 2 + 4, W - tw / 2 - 4), by = dy - 46;
+      c.fillStyle = "#fff"; rrect(c, bx - tw / 2, by - 11, tw, 22, 9); c.fill();
+      c.beginPath(); c.moveTo(dx + 2, by + 10); c.lineTo(dx + 10, by + 10); c.lineTo(dx + 4, by + 17); c.fill();
+      c.fillStyle = "#1a1a2e"; c.fillText(wBubble.text, bx, by + 0.5);
+    } else wBubble = null;
+    const tapped = wInfo && tt < wInfo.until ? (wInfo.i === "hq" ? "hq" : ds.find(d => d.i === wInfo.i)) : null;
+    const info = tapped || here;
+    if(info){
+      const label = (tapped ? "🔎 " : "📍 ") + districtText(info);
+      c.font = "bold 11px system-ui,sans-serif"; c.textAlign = "left"; c.textBaseline = "middle";
+      const tw = Math.min(W - 16, c.measureText(label).width + 18);
+      c.fillStyle = "rgba(10,14,30,.72)"; rrect(c, 8, 8, tw, 22, 11); c.fill();
+      c.fillStyle = "#fff"; c.fillText(label, 17, 19.5, tw - 18);
+    }
+  }
+
+  /* drag to look around; a tap on a building shows its details, a tap on the duck makes it hop */
+  k.on(wcv, "pointerdown", e => {
+    const r = wcv.getBoundingClientRect();
+    drag = {id: e.pointerId, x0: e.clientX, off0: camOff, moved: false, px: e.clientX - r.left};
+    if(wcv.setPointerCapture) try{ wcv.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  k.on(wcv, "pointermove", e => {
+    if(!drag || e.pointerId !== drag.id) return;
+    const dxp = e.clientX - drag.x0;
+    if(Math.abs(dxp) > 6) drag.moved = true;
+    if(drag.moved){ camOff = drag.off0 - dxp; camGoal = camOff; lastPan = performance.now() / 1000; }
+  });
+  const endDrag = e => {
+    if(!drag || e.pointerId !== drag.id) return;
+    const d0 = drag; drag = null;
+    if(d0.moved || e.type === "pointercancel") return;
+    const tt = performance.now() / 1000, W = wW, L = wLayout.L;
+    const dxs = wrapD(W * 0.35 - camOff - W / 2, L) + W / 2;
+    if(Math.abs(d0.px - dxs) < 28){
+      hopAt = tt; squeak(); worldSay(pick(["Wheee!", "Quack!", "Boing!", "Hi! 👋", "Nice empire, right?"]), tt);
+      return;
+    }
+    const d = districtAt(duckW - W * 0.35 + camOff + d0.px);
+    if(d){ wInfo = {i: d === "hq" ? "hq" : d.i, until: tt + 4}; sfx.click(); }
+  };
+  k.on(wcv, "pointerup", endDrag);
+  k.on(wcv, "pointercancel", endDrag);
+  function toggleWorld(){
+    S.worldOff = !S.worldOff;
+    wcv.hidden = S.worldOff; $("qWorldBtn").textContent = S.worldOff ? "Show" : "Hide";
+    $("qWorld").classList.toggle("off", S.worldOff);
+    save();
+  }
+  wcv.hidden = S.worldOff; $("qWorldBtn").textContent = S.worldOff ? "Show" : "Hide"; $("qWorld").classList.toggle("off", S.worldOff);
 
   /* ================= news ticker ================= */
   let newsLast = -1;
@@ -932,6 +1501,7 @@ start(root, k){
       }
     }
     ducksEl.textContent = fmt(S.ducks);
+    if(!S.worldOff && !document.hidden) drawWorld(adt);
     uiAcc += dt;
     if(uiAcc >= 0.12){
       uiAcc = 0;

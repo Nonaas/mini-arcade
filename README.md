@@ -21,7 +21,10 @@ core/
 games/
   <game>.js             one file per game, each calls games.push({...})
   <game>.css            styles of that game, if it has any
-  quackonomics.js       idle clicker; saves its whole state under the "quack" key and earns while away
+  quackonomics.js       idle clicker; saves its whole state under the "quack" key and earns while away;
+                        a canvas "duck world" strip on top draws every owned building with a strolling duck;
+                        a canvas "duck world" strip draws every owned building with a strolling duck
+                        a canvas "duck world" strip draws every owned building with a strolling duck
   chess/
     engine.js           rules, move generation and the computer player (no DOM, testable on its own)
     game.js             board UI, game flow, move list

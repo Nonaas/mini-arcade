@@ -2,6 +2,17 @@
 .qk{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px;position:relative;user-select:none;-webkit-user-select:none}
 .qk [hidden]{display:none !important}
 
+/* ---------- top: the duck world strip ---------- */
+.qk-world{grid-column:1/-1;border:1px solid var(--line);border-radius:16px;background:var(--panel2);padding:8px 10px 10px}
+.qk-whead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 2px 8px}
+.qk-whead b{font-size:.98rem}
+.qk-whead span{color:var(--muted);font-size:.8rem;margin-right:auto}
+.qk-world.off{padding-bottom:8px}
+.qk-world.off .qk-whead{margin-bottom:0}
+.qk-world canvas{display:block;width:100%;height:190px;max-width:none;margin:0;border-radius:12px;border:0;background:#5ea9e8;touch-action:pan-y;cursor:grab}
+.qk-world canvas:active{cursor:grabbing}
+@media (max-width:760px){.qk-whead span{display:none}}
+
 /* ---------- left: the bathroom ---------- */
 .qk-left{position:relative;overflow:hidden;border-radius:16px;border:1px solid var(--line);min-height:620px;padding:12px 14px 0;
   display:flex;flex-direction:column;align-items:center;
