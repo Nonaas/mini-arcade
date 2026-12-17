@@ -1,6 +1,6 @@
 # Mini Arcade
 
-A browser arcade with 24 small games (some for two players on one computer), trophies and saved high scores. It uses no build step and no dependencies:
+A browser arcade with 25 small games (some for two players on one computer), trophies and saved high scores. It uses no build step and no dependencies:
 open `index.html` in a browser (double-clicking it works too).
 
 ## Installing it as an app (PWA)
@@ -51,6 +51,12 @@ games/
   chess/
     engine.js           rules, move generation and the computer player (no DOM, testable on its own)
     game.js             board UI, game flow, move list
+  rift-lab/
+    levels.js           the test chambers (RIFT_LEVELS): height-map rows, entities, pre-opened rifts; format in its header
+    game.js             first-person rift (linked portal) puzzles in plain WebGL: own shaders and matrix math, no library.
+                        Views through a rift are rendered into a texture from the mirrored camera; bodies keep their
+                        speed through a rift; a second canvas on top draws the HUD; mouse look via pointer lock
+    rift-lab.css        styles of the canvas stack and chamber picker
   critter-quest/
     data.js             12 types, moves, 127 species, items, the hand-made Verdant Vale map (CRITTER_DATA)
     world.js            builds the 3×3-region world (8 generated biomes around the Vale), towns, trainers,

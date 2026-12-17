@@ -1,0 +1,7 @@
+/* Rift Lab: the HUD canvas sits exactly on top of the WebGL canvas */
+.rl-wrap{position:relative;width:fit-content;max-width:100%;margin:0 auto}
+.rl-wrap .rl-gl{cursor:crosshair;background:#9ea8b8}
+.rl-wrap .rl-ui{position:absolute;left:0;top:0;pointer-events:none;background:transparent;border-color:transparent}
+.rl-opts{align-items:center;color:var(--muted);font-size:.86rem}
+.rl-opts span{margin-left:8px}
+.rl-opts .seg button:disabled{opacity:.3;cursor:not-allowed}

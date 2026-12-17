@@ -40,6 +40,8 @@ const TROPHIES = [
   {id:"quackGoose", icon:"💨", name:"Shoo, goose!", desc:"Chase off 10 thieving geese in Quackonomics"},
   {id:"quackSouth", icon:"🧳", name:"Flying south", desc:"Migrate south in Quackonomics"},
   {id:"quackSiege", icon:"🏰", name:"Pond defender", desc:"Clear wave 25 of the Goose Siege in Quackonomics"},
+  {id:"riftFling", icon:"🚀", name:"Human cannonball", desc:"Fly out of a rift faster than 12 m/s in Rift Lab"},
+  {id:"riftAll", icon:"🌀", name:"Rift graduate", desc:"Clear every test chamber in Rift Lab"},
   {id:"collector", icon:"🏆", name:"Trophy hunter", desc:"Unlock 15 trophies"}
 ];
 let trophies = store.get("trophies", {});
