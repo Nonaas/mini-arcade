@@ -105,4 +105,19 @@ sndB.onclick = () => { sound.on = !sound.on; store.set("sound", sound.on); syncT
 zoomB.onclick = () => { const Z = [1, 1.25, 1.5, 1.75]; zoom = Z[(Z.indexOf(zoom) + 1) % Z.length]; store.set("zoom", zoom); syncTools(); fitCanvases(); zoomB.blur(); };
 syncTools();
 
+/* progressive web app: offline cache (sw.js) and an install button. Service workers need http(s),
+   so when index.html is opened straight from disk (file://) this quietly does nothing. */
+if("serviceWorker" in navigator && /^https?:$/.test(location.protocol))
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+const instB = document.getElementById("instB");
+let installEv = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; instB.hidden = false; });
+window.addEventListener("appinstalled", () => { installEv = null; instB.hidden = true; toast("📲 Mini Arcade installed", "Find it with your other apps. It works offline too."); });
+instB.onclick = async () => {
+  instB.blur(); if(!installEv) return;
+  installEv.prompt();
+  try{ await installEv.userChoice; }catch(e){}
+  installEv = null; instB.hidden = true;
+};
+
 open((location.hash || "").slice(1) || "home");

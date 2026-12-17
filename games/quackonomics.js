@@ -2,6 +2,8 @@
 /* Quackonomics: an idle clicker about building a rubber duck empire.
  * Squeeze the duck, buy buildings and upgrades, catch golden ducks, chase off thieving geese and
  * migrate south (prestige) for golden feathers that boost everything forever.
+ * Goose Siege (quackonomics-siege.js) adds a tower defense: towers are tied to the buildings, abilities cost ducks,
+ * and siege eggs and best waves feed back into production. It is created as `td` below and keeps its state in S.td.
  * The whole game lives inside start(); only the number formatter is global, because the home card's best() uses it.
  * Save: store key "quack" (the game id, so the home card can show progress). Production keeps running
  * while the player is in other games or away, at a reduced rate (see the offline block in start()). */
@@ -117,6 +119,17 @@ start(root, k){
   ].forEach(u => U.push(u));
   const U_BY = {}; U.forEach(u => U_BY[u.id] = u);
 
+  /* the Goose Siege. api is read lazily: S, C and the helpers below are only used once the game is running */
+  const td = quackSiege({
+    k, fmt, esc, pick, rand, bld: B, sfx, toast,
+    get S(){ return S; }, get C(){ return C; },
+    earn: v => earn(v), clickValue: () => clickValue(), buffOn: key => buffOn(key), goldenHit: () => goldenHit(),
+    unlockAch: id => unlockAch(id), checkAch: () => checkAch(), modal: h => modal(h), modalOpen: () => modalOpen(),
+    save: () => save(), recalc: () => { C = calc(); }, refreshShop: () => refreshShop(),
+    squeak: () => squeak(), honk: () => honk(), honkSoft: () => sound.tone(330, .08, "sawtooth", .02, 250), chime: () => chime(),
+    buySnd: () => buySnd(), upgSnd: () => upgSnd(), nope: () => sound.tone(180, .08, "square", .025)
+  });
+
   const PERKS = [
     {id:"iron", icon:"🦾", name:"Iron Finger", cost:1, desc:"Squeezes are worth <b>twice</b> as much."},
     {id:"head", icon:"🎒", name:"Head Start", cost:2, desc:"Start every migration with <b>10 interns and 5 bathtubs</b>."},
@@ -137,7 +150,8 @@ start(root, k){
     {id:"blue", name:"Blueberry", sw:"#7dd3fc", need:["Chase off 10 geese", () => S.geeseShooed >= 10]},
     {id:"night", name:"Midnight", sw:"#4b5563", need:["Unlock 25 achievements", () => nAch >= 25]},
     {id:"gold", name:"Solid Gold", sw:"#f5c542", need:["Catch 27 golden ducks", () => S.golden >= 27]},
-    {id:"rainbow", name:"Pride of the Pond", sw:"linear-gradient(135deg,#f87171,#fbbf24,#4ade80,#60a5fa,#c084fc)", need:["Migrate 3 times", () => S.migrations >= 3]}
+    {id:"rainbow", name:"Pride of the Pond", sw:"linear-gradient(135deg,#f87171,#fbbf24,#4ade80,#60a5fa,#c084fc)", need:["Migrate 3 times", () => S.migrations >= 3]},
+    {id:"camo", name:"Siege Camouflage", sw:"linear-gradient(135deg,#4d7c0f,#a3a36b 40%,#3f6212 60%,#78716c)", need:["Stop 1,000 geese in the Goose Siege", () => td.kills() >= 1000]}
   ];
   const HATS = [
     {id:"none", name:"No hat", e:"🚫"},
@@ -149,7 +163,8 @@ start(root, k){
     {id:"helmet", name:"Goose-Proof Helmet", e:"⛑️", need:["Chase off 25 geese", () => S.geeseShooed >= 25]},
     {id:"sun", name:"Sun Hat", e:"👒", need:["Migrate south once", () => S.migrations >= 1]},
     {id:"grad", name:"Graduation Cap", e:"🎓", need:["Own every kind of building at once", () => S.owned.every(n => n > 0)]},
-    {id:"crown", name:"Crown", e:"👑", need:["Make 1 billion ducks (all-time)", () => S.allTime >= 1e9]}
+    {id:"crown", name:"Crown", e:"👑", need:["Make 1 billion ducks (all-time)", () => S.allTime >= 1e9]},
+    {id:"helmet2", name:"Siege Helmet", e:"🪖", need:["Clear wave 25 in the Goose Siege", () => td.maxBest() >= 25]}
   ];
   const FACES = [
     {id:"none", name:"Bare face", e:"🙂"},
@@ -204,6 +219,11 @@ start(root, k){
     [() => S.geeseSeen > 0, "Geese issue official statement: \"HONK.\" Translators are struggling."],
     [() => S.golden > 0, () => `Golden duck sightings now at ${S.golden}. Jewelers \"very confused\".`],
     [() => S.migrations > 0, "Flock returns from the south: sunburnt, relaxed and ready to squeak."],
+    [() => td.on(), "Geese announce \"Operation Big Honk\". Ducks respond by building more towers."],
+    [() => td.on(), "Bread prices spike as duck towers stockpile ammunition."],
+    [() => td.maxBest() >= 10, "Goose Siege enters week three. Both sides still arguing about who started it."],
+    [() => td.maxBest() >= 25, "Goose generals spotted studying a map of the pond. The map is upside down."],
+    [() => td.kills() >= 1000, () => `${fmt(td.kills())} geese turned back at the pond. Goose HR \"extremely busy\".`],
     [() => C.base >= 1e6, "Global supply of yellow paint exhausted."],
     [() => C.base >= 1e9, "Ducks now outnumber humans. Humans \"cautiously fine with it\"."],
     [() => C.base >= 1e12, "Earth's oceans now 40% rubber duck. Fish have formed a support group."]
@@ -255,13 +275,14 @@ start(root, k){
   ach("zen", "🪷", "Zen Duck", "Keep the game open for 10 minutes without squeezing", () => now() - Math.max(sessionStart, lastClick) >= 600000, true);
   ach("balanced", "⚖️", "Perfectly Balanced", "Own exactly 10 of each of the first 10 buildings", () => S.owned.slice(0, 10).every(n => n === 10), true);
   ach("goldcombo", "🌟", "Double Rainbow", "Have Quacktastic and Squeeze Storm active at the same time", () => buffOn("frenzy") && buffOn("storm"), true);
+  td.achs(ach);
   const A_BY = {}; A.forEach(a => A_BY[a.id] = a);
 
   /* ================= state ================= */
   const DEF = () => ({v:1, name:"Rubber Duck Inc.", ducks:0, earnedRun:0, allTime:0, clicks:0, clicksRun:0, clickEarned:0,
     owned:B.map(() => 0), upg:{}, ach:{}, golden:0, geeseSeen:0, geeseShooed:0, geeseRobbed:0, rainCaught:0, maxCombo:0,
     migrations:0, feathersTotal:0, feathersSpent:0, perks:{}, hat:"none", face:"none", color:"classic",
-    seen:0, sold:0, newsClicks:0, spoke:0, playTime:0, runStart:now(), last:0, intro:false, worldOff:false});
+    seen:0, sold:0, newsClicks:0, spoke:0, playTime:0, runStart:now(), last:0, intro:false, worldOff:false, td:{}});
   function load(){
     const d = DEF(), s = store.get("quack", null);
     if(!s || typeof s !== "object") return d;
@@ -277,6 +298,7 @@ start(root, k){
     return d;
   }
   let S = load(), wiped = false;
+  td.init();                              // fills in S.td (old saves have none)
   let nAch = Object.keys(S.ach).filter(id => A_BY[id]).length;
   const buffs = {};                       // key -> {until, name, icon}
   const buffOn = key => !!buffs[key] && buffs[key].until > now();
@@ -298,19 +320,19 @@ start(root, k){
       let n = 0; for(let t = 0; t < 6; t++) if(S.upg[`b${i}t${t}`]) n++;
       return b.d * 2 ** n;
     });
-    let g = (1 + S.feathersTotal * 0.02) * (1 + nAch * achPer()) * (S.perks.bed ? 1.25 : 1);
+    let g = (1 + S.feathersTotal * 0.02) * (1 + nAch * achPer()) * (S.perks.bed ? 1.25 : 1) * td.prodMult();
     for(const [id, m] of GLOBAL_MULTS) if(S.upg[id]) g *= 1 + m;
     let base = 0; per.forEach((p, i) => base += p * S.owned[i]);
     base *= g;
     const dps = base * (buffOn("frenzy") ? 7 : 1);
     let pct = 0; for(const id of CLICK_IDS) if(S.upg[id]) pct += 0.01;
-    const clickBase = (2 ** dbl + flat * nonIntern) * g * (S.perks.iron ? 2 : 1);
+    const clickBase = (2 ** dbl + flat * nonIntern) * g * (S.perks.iron ? 2 : 1) * td.clickMult();
     const comboCap = 50 + (S.upg.combo1 ? 25 : 0) + (S.upg.combo2 ? 25 : 0) + (S.perks.combo ? 50 : 0);
     return {per, g, base, dps, pct, clickBase, comboCap};
   }
   let C = calc();
   const clickValue = () => (C.clickBase + C.dps * C.pct) * (buffOn("storm") ? 777 : 1) * (1 + combo / 100);
-  const costMult = () => S.perks.bargain ? 0.9 : 1;
+  const costMult = () => (S.perks.bargain ? 0.9 : 1) * td.costMult();
   const R = 1.15;
   const bCost = (i, n) => Math.ceil(B[i].c * costMult() * R ** S.owned[i] * (R ** n - 1) / (R - 1));
   const bRefund = (i, n) => Math.floor(B[i].c * costMult() * R ** (S.owned[i] - n) * (R ** n - 1) / (R - 1) * 0.5);
@@ -350,8 +372,11 @@ start(root, k){
     '<path d="M30 19l12-5" stroke="#111" stroke-width="3" stroke-linecap="round"/>' +
     '</svg>';
   const TABS = [["shop", "🛒 Shop"], ["ach", "🏅 Awards"], ["ward", "🎩 Wardrobe"], ["stats", "📊 Stats"], ["mig", "🧳 Migrate"]];
+  /* on phones (see the max-width:760px block in quackonomics.css) the three columns become screens behind a bottom tab bar */
+  const MTABS = [["duck", "🦆", "Duck"], ["shop", "🛒", "Shop"], ["world", "🗺️", "World"], ["siege", "🏰", "Siege"], ["ach", "🏅", "Awards"], ["ward", "🎩", "Style"], ["stats", "📊", "Stats"], ["mig", "🧳", "Migrate"]];
 
-  root.innerHTML = `<div class="qk" id="qk">
+  root.innerHTML = `<div class="qk" id="qk" data-m="duck">
+    <div class="qk-mini" id="qMini"><b>🦆 <span id="qMiniD">0</span></b><span><b id="qMiniR">0</b> per second</span></div>
     <section class="qk-world" id="qWorld">
       <div class="qk-whead"><b>🗺️ Your duck empire</b><span>Your duck strolls past everything you've built · drag to look around · tap a building for details</span>
         <button class="btn ghost qk-sm" id="qWorldBtn" data-act="world">Hide</button></div>
@@ -363,6 +388,7 @@ start(root, k){
       <div class="qk-count"><b id="qDucks">0</b><span>ducks</span></div>
       <div class="qk-rate"><b id="qDps">0</b> per second<span id="qFrz"></span></div>
       <div class="qk-buffs" id="qBuffs"></div>
+      <button class="qk-sgchip" id="qSgChip" data-act="siege" hidden></button>
       <div class="qk-field">
         <div class="qk-rays"></div>
         <button class="qk-duck" id="qDuck" aria-label="Squeeze the duck"><div class="qk-bob"><div class="qk-squish" id="qSquish">${DUCK_SVG}<span class="qk-hat" id="qHat"></span></div></div></button>
@@ -387,14 +413,20 @@ start(root, k){
       <div class="qk-panel" id="pStats" hidden><div id="qStatT"></div><div class="row"><button class="btn ghost qk-sm" data-act="wipe">🗑️ Wipe Quackonomics save</button></div></div>
       <div class="qk-panel" id="pMig" hidden></div>
     </section>
+    ${td.markup()}
     <div class="qk-modal" id="qModal"><div class="qk-box" id="qBox"></div></div>
+    <div class="qk-mtabs" id="qMTabs" role="tablist">${MTABS.map(([id, ic, l]) => `<button data-act="mtab:${id}" data-mtab="${id}"><span>${ic}</span><small>${l}</small><em id="qMB-${id}"></em></button>`).join("")}</div>
   </div>
   <div class="qk-tip" id="qTip"></div>
-  <div class="hint">Click / tap the duck or press Space · ✨ golden ducks are lucky · squeeze a goose before it waddles off with your ducks · the flock keeps working (slower) while you're away</div>`;
+  <div class="hint">Click / tap the duck or press Space · ✨ golden ducks are lucky · squeeze a goose before it waddles off with your ducks · the flock keeps working (slower) while you're away · 🏰 defend the pond in the Goose Siege below</div>`;
   const $ = id => root.querySelector("#" + id);
   const arena = $("qArena"), duckBtn = $("qDuck"), squishEl = $("qSquish"), bubble = $("qBubble"), pond = $("qPond");
   const ducksEl = $("qDucks"), dpsEl = $("qDps"), tipEl = $("qTip"), upsEl = $("qUps"), bldsEl = $("qBlds");
   const PANELS = {shop:$("pShop"), ach:$("pAch"), ward:$("pWard"), stats:$("pStats"), mig:$("pMig")};
+  const qk = $("qk");
+  // on phones the arena can be hidden behind another tab: spawn things at a plausible size, they are placed when it is shown
+  const arenaW = () => arena.clientWidth || Math.min(window.innerWidth - 30, 420), arenaH = () => arena.clientHeight || 560;
+  const arenaShown = () => arena.clientWidth > 0;
 
   /* building rows are built once and updated in place */
   const rows = B.map((b, i) => {
@@ -436,7 +468,7 @@ start(root, k){
   }
   function fx(text, y, cls){
     const el = document.createElement("div"); el.className = "qk-fx" + (cls ? " " + cls : ""); el.textContent = text;
-    el.style.top = (y == null ? arena.clientHeight * 0.3 : clamp(y, 90, arena.clientHeight - 120)) + "px";
+    el.style.top = (y == null ? arenaH() * 0.3 : clamp(y, 90, arenaH() - 120)) + "px";
     arena.appendChild(el); setTimeout(() => el.remove(), 3200);
   }
   let lastSay = 0, bubbleT = 0;
@@ -491,7 +523,7 @@ start(root, k){
   }
   function migrate(){
     const p = pendingFeathers(); if(p < 1) return;
-    if(!confirm(`Migrate south?\n\nYou lose your ducks, buildings and upgrades, and earn ${p} golden feather${p === 1 ? "" : "s"} (+${p * 2}% production forever).\nAchievements, wardrobe and feather perks are kept.`)) return;
+    if(!confirm(`Migrate south?\n\nYou lose your ducks, buildings and upgrades, and earn ${p} golden feather${p === 1 ? "" : "s"} (+${p * 2}% production forever).\nAchievements, wardrobe, feather perks and all Goose Siege progress are kept.`)) return;
     S.feathersTotal += p; S.migrations++;
     S.ducks = 0; S.earnedRun = 0; S.clicksRun = 0; S.owned = B.map(() => 0); S.upg = {}; S.runStart = now();
     if(S.perks.head){ S.owned[0] = 10; S.owned[1] = 5; }
@@ -511,11 +543,11 @@ start(root, k){
 
   /* golden ducks */
   function goldenInterval(){
-    const f = (S.upg.shiny ? 1.15 : 1) * (S.upg.detect ? 1.15 : 1) * (S.perks.instinct ? 1.2 : 1);
+    const f = (S.upg.shiny ? 1.15 : 1) * (S.upg.detect ? 1.15 : 1) * (S.perks.instinct ? 1.2 : 1) * td.goldMult();
     return rand(50, 160) * 1000 / f;
   }
   function spawnGolden(){
-    const w = arena.clientWidth, h = arena.clientHeight;
+    const w = arenaW(), h = arenaH();
     const el = document.createElement("button"); el.className = "qk-golden"; el.setAttribute("aria-label", "Golden duck!");
     el.innerHTML = `<div class="qk-gw">${DUCK_SVG}</div>`;
     const x = rand(20, Math.max(30, w - 100)), y = rand(90, Math.max(100, h - 190));
@@ -558,7 +590,7 @@ start(root, k){
   function spawnRainDuck(){
     const el = document.createElement("button"); el.className = "qk-rain"; el.textContent = pick(["🐥", "🐤", "🐣"]);
     el.setAttribute("aria-label", "Duckling");
-    el.style.left = rand(3, 88) + "%"; el.style.setProperty("--fall", arena.clientHeight + 90 + "px");
+    el.style.left = rand(3, 88) + "%"; el.style.setProperty("--fall", arenaH() + 90 + "px");
     const life = rand(2.2, 3.6); el.style.animationDuration = life + "s";
     el.addEventListener("pointerdown", e => {
       e.preventDefault(); e.stopPropagation();
@@ -590,17 +622,17 @@ start(root, k){
     const v = (C.base * 30 + 50) * (S.upg.bounty ? 3 : 1); earn(v);
     const el = goose.el; el.classList.add("flee"); setTimeout(() => el.remove(), 900);
     goose = null; nextGoose = now() + rand(150, 330) * 1000;
-    fx(`💨 Goose chased off! It dropped ${fmt(v)} ducks.`, arena.clientHeight - 150, "good");
+    fx(`💨 Goose chased off! It dropped ${fmt(v)} ducks.`, arenaH() - 150, "good");
     say(pick(["And stay out!", "My hero! 🦸", "Nobody messes with this pond.", "Was that… brave of us?"]), true);
     checkAch();
   }
   function gooseEscapes(){
     const el = goose.el; goose = null; el.remove(); nextGoose = now() + rand(150, 330) * 1000;
-    if(S.perks.diplo){ fx("🕊️ The goose honked politely and left. Diplomacy works!", arena.clientHeight - 150, "good"); return; }
+    if(S.perks.diplo){ fx("🕊️ The goose honked politely and left. Diplomacy works!", arenaH() - 150, "good"); return; }
     const v = Math.min(S.ducks * 0.03, C.base * 120) * (S.upg.scare ? 0.5 : 1);
-    if(v < 1){ fx("The goose found nothing worth stealing. It honks in disgust.", arena.clientHeight - 150); return; }
+    if(v < 1){ fx("The goose found nothing worth stealing. It honks in disgust.", arenaH() - 150); return; }
     S.ducks -= v; S.geeseRobbed++;
-    fx(`😱 HONK! A goose stole ${fmt(v)} ducks!`, arena.clientHeight - 150, "bad");
+    fx(`😱 HONK! A goose stole ${fmt(v)} ducks!`, arenaH() - 150, "bad");
     say(pick(["They took my friends! 😭", "Not again!", "I'll remember that goose's face."]), true); sfx.bad(); checkAch();
   }
 
@@ -624,6 +656,7 @@ start(root, k){
     if(S.allTime >= 1e6) award("quack1m");
     if(S.geeseShooed >= 10) award("quackGoose");
     if(S.migrations >= 1) award("quackSouth");
+    if(td.maxBest() >= 25) award("quackSiege");
   }
 
   /* ================= rendering ================= */
@@ -697,7 +730,7 @@ start(root, k){
     const pct = Math.round(nAch * achPer() * 1000) / 10;
     PANELS.ach.innerHTML = `<div class="qk-head"><h4>Achievements <small>${nAch} / ${A.length} · +${pct}% production</small></h4></div>` +
       `<div class="qk-achs">${A.map(a => { const got = !!S.ach[a.id]; return `<div class="qk-ach${got ? " got" : ""}" data-tip="a:${a.id}">${got || !a.secret ? a.icon : "❔"}</div>`; }).join("")}</div>` +
-      '<p class="qk-note">Every achievement adds to your production. Hover one to see how to get it. Some are secret…</p>';
+      '<p class="qk-note">Every achievement adds to your production. Hover or tap one to see how to get it. Some are secret…</p>';
   }
   let wardKey = null;
   function renderWard(force){
@@ -709,7 +742,7 @@ start(root, k){
         (slot === "color" ? `<span class="sw" style="background:${o.sw}"></span>` : un ? o.e : "🔒") + "</button>";
     }).join("")}</div>`;
     PANELS.ward.innerHTML = sec("Color", "color") + sec("Hat", "hat") + sec("Face", "face") +
-      '<p class="qk-note">Purely cosmetic, deeply important. Locked items unlock as you play — hover them to see how.</p>';
+      '<p class="qk-note">Purely cosmetic, deeply important. Locked items unlock as you play — hover or tap them to see how.</p>';
   }
   function renderStats(){
     const t = now(), feathers = S.feathersTotal;
@@ -732,6 +765,7 @@ start(root, k){
       ["Geese chased off / robberies", `${S.geeseShooed} / ${S.geeseRobbed}`],
       ["Migrations", S.migrations],
       ["Golden feathers (unspent)", `${feathers} (${feathers - S.feathersSpent}) · +${feathers * 2}%`],
+      ...td.statsRows(),
       ["This migration started", fmtDur((t - S.runStart) / 1000) + " ago"],
       ["Time played", fmtDur(S.playTime)]
     ];
@@ -765,18 +799,28 @@ start(root, k){
     if(id === "stats") renderStats();
     if(id === "mig"){ migKey = null; renderMig(); }
   }
+  let mtab = "duck";
+  function setMTab(id){
+    mtab = id; qk.dataset.m = id;
+    qk.querySelectorAll(".qk-mtabs button").forEach(b => b.classList.toggle("on", b.dataset.mtab === id));
+    if(PANELS[id]) showTab(id);
+    tipTarget = null; renderTip();
+    const top = qk.getBoundingClientRect().top;
+    if(top < 0) window.scrollBy(0, top - 8);
+  }
   function refreshAll(){
     upKey = null; rows.forEach(r => r.state = ""); refreshShop(); showTab(tab);
     $("qName").textContent = S.name; applyLook();
   }
 
   /* ================= tooltips (one element, event delegation) ================= */
-  let tipTarget = null;
+  let tipTarget = null, touchTip = false, tipHide = 0, armedUp = null;
   function tipHTML(spec){
     const [type, a, b] = spec.split(":");
+    if(type === "t") return td.tip(a, b);
     if(type === "u"){
       const u = U_BY[a]; if(!u) return "";
-      return `<b>${u.icon} ${esc(u.name)}</b><div class="qk-tc ${S.ducks >= u.cost ? "ok" : "no"}">🦆 ${fmt(u.cost)}</div><p>${u.desc}</p>${u.f ? `<p class="f">“${esc(u.f)}”</p>` : ""}<small>Click to buy</small>`;
+      return `<b>${u.icon} ${esc(u.name)}</b><div class="qk-tc ${S.ducks >= u.cost ? "ok" : "no"}">🦆 ${fmt(u.cost)}</div><p>${u.desc}</p>${u.f ? `<p class="f">“${esc(u.f)}”</p>` : ""}<small>${touchTip ? "Tap again to buy" : "Click to buy"}</small>`;
     }
     if(type === "b"){
       const i = +a, bb = B[i];
@@ -793,18 +837,29 @@ start(root, k){
     if(type === "w"){
       const o = (WEAR[a] || []).find(x => x.id === b); if(!o) return "";
       const un = !o.need || o.need[1]();
-      return `<b>${o.name}</b><p>${un ? (S[a] === o.id ? "Wearing it." : "Click to wear.") : "🔒 " + o.need[0]}</p>`;
+      return `<b>${o.name}</b><p>${un ? (S[a] === o.id ? "Wearing it." : touchTip ? "Tap to wear." : "Click to wear.") : "🔒 " + o.need[0]}</p>`;
     }
     return "";
   }
+  /* mouse: the tip follows the pointer. touch: a tap shows it above the finger for a few seconds
+     (buildings get none, a tap buys them; upgrades need a second tap to buy, see the click handler) */
   function moveTip(e){
-    const t = e.target.closest ? e.target.closest("[data-tip]") : null;
+    touchTip = e.pointerType === "touch";
+    if(touchTip && e.type !== "pointerdown") return;
+    let t = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if(touchTip && t && t.dataset.tip.startsWith("b:")) t = null;
     if(t !== tipTarget){ tipTarget = t; renderTip(); }
     if(!tipTarget) return;
     const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
     let x = e.clientX + 16, y = e.clientY + 16;
-    if(x + w > window.innerWidth - 8) x = e.clientX - w - 16;
-    if(y + h > window.innerHeight - 8) y = e.clientY - h - 12;
+    if(touchTip){
+      x = clamp(e.clientX - w / 2, 8, window.innerWidth - w - 8); y = e.clientY - h - 30;
+      if(y < 8) y = e.clientY + 34;
+      clearTimeout(tipHide); tipHide = k.timeout(() => { tipTarget = null; armedUp = null; renderTip(); }, 3500);
+    } else {
+      if(x + w > window.innerWidth - 8) x = e.clientX - w - 16;
+      if(y + h > window.innerHeight - 8) y = e.clientY - h - 12;
+    }
     tipEl.style.left = Math.max(8, x) + "px"; tipEl.style.top = Math.max(8, y) + "px";
   }
   function renderTip(){
@@ -816,7 +871,7 @@ start(root, k){
   }
   k.on(root, "pointermove", moveTip);
   k.on(root, "pointerdown", moveTip);
-  k.on(root, "pointerleave", () => { tipTarget = null; renderTip(); });
+  k.on(root, "pointerleave", e => { if(e.pointerType === "touch") return; tipTarget = null; renderTip(); });
 
   /* ================= input ================= */
   k.on(duckBtn, "pointerdown", e => { e.preventDefault(); const [x, y] = arenaXY(e); squeeze(x, y); });
@@ -832,7 +887,15 @@ start(root, k){
     const btn = e.target.closest("button"); if(btn && btn !== duckBtn) btn.blur();
     const el = e.target.closest("[data-act]"); if(!el || el.disabled) return;
     const [act, a, b] = el.dataset.act.split(":");
+    if(act === "up" && touchTip && armedUp !== a){ armedUp = a; return; }   // first tap shows what it does
+    armedUp = null;
     if(act === "bld") buyBuilding(+a);
+    else if(act === "mtab") setMTab(a);
+    else if(act === "td") td.act(a, b);
+    else if(act === "siege"){
+      if(getComputedStyle($("qMTabs")).display !== "none") setMTab("siege");
+      else $("qTD").scrollIntoView({behavior:"smooth", block:"start"});
+    }
     else if(act === "up"){ if(buyUpgrade(a)){ upgSnd(); refreshShop(); checkAch(); } else sound.tone(180, .08, "square", .025); }
     else if(act === "buyall") buyAll();
     else if(act === "tab") showTab(a);
@@ -900,6 +963,7 @@ start(root, k){
 
   function duckColor(t){
     if(S.color === "rainbow") return `hsl(${t * 70 % 360},90%,65%)`;
+    if(S.color === "camo") return "#84a35a";
     const o = COLORS.find(x => x.id === S.color);
     return o ? o.sw : "#ffd43b";
   }
@@ -1445,7 +1509,7 @@ start(root, k){
   }
   function save(){
     if(wiped) return;
-    advance(); S.last = now();
+    advance(); S.last = now(); td.sync();
     store.set("quack", S);
   }
   k.cleanup(save);
@@ -1453,17 +1517,19 @@ start(root, k){
   k.on(document, "visibilitychange", () => { if(document.hidden) save(); });
 
   /* ================= start-up ================= */
-  $("qName").textContent = S.name; applyLook(); renderPond(); showTab("shop"); nextNews();
+  $("qName").textContent = S.name; applyLook(); renderPond(); showTab("shop"); setMTab("duck"); nextNews();
+  td.mount(root);
   if(S.last){
     const away = (now() - S.last) / 1000;
     if(away > 60){
       const secs = Math.min(away, 7 * 86400), rate = S.perks.night ? 0.75 : 0.25, g = C.base * secs * rate;
+      const eggs = td.offline(away), eggLine = eggs ? `<p>Your night watch also collected <b>🥚 ${fmt(eggs)}</b> goose eggs.</p>` : "";
       if(g >= 1){
         earn(g); unlockAch("offline");
         modal(`<div class="qk-big">🛋️</div><h3>Welcome back!</h3><p>You were away for <b>${fmtDur(away)}</b>${away > secs ? " (the flock stops after 7 days)" : ""}.
-          Your flock kept squeaking at ${Math.round(rate * 100)}% speed and made</p><div class="qk-gain">+${fmt(g)} ducks</div>
+          Your flock kept squeaking at ${Math.round(rate * 100)}% speed and made</p><div class="qk-gain">+${fmt(g)} ducks</div>${eggLine}
           <button class="btn" data-act="close">Squeak on!</button>`);
-      }
+      } else if(eggs) toast(`🌙 Night watch: +${fmt(eggs)} 🥚`, "Your siege towers gathered eggs while you were away");
     }
   }
   if(!S.intro){
@@ -1486,8 +1552,8 @@ start(root, k){
     if(t >= nextGolden && !document.hidden){ spawnGolden(); nextGolden = t + goldenInterval(); }
     goldens = goldens.filter(g => { if(g.done) return false; if(t > g.until){ g.el.remove(); return false; } return true; });
     // geese
-    if(!goose && t >= nextGoose && S.earnedRun >= 5000 && !document.hidden && !modalOpen()) spawnGoose();
-    if(goose && !modalOpen()){
+    if(!goose && t >= nextGoose && S.earnedRun >= 5000 && !document.hidden && !modalOpen() && arenaShown()) spawnGoose();
+    if(goose && !modalOpen() && arenaShown()){
       goose.x -= goose.speed * adt; goose.el.style.transform = `translateX(${goose.x}px)`;
       if(goose.x < -100) gooseEscapes();
     }
@@ -1502,6 +1568,7 @@ start(root, k){
     }
     ducksEl.textContent = fmt(S.ducks);
     if(!S.worldOff && !document.hidden) drawWorld(adt);
+    td.frame(adt);
     uiAcc += dt;
     if(uiAcc >= 0.12){
       uiAcc = 0;
@@ -1512,6 +1579,16 @@ start(root, k){
       refreshBuffs(); refreshShop();
       $("qBadge-shop").textContent = affordUps ? affordUps : "";
       $("qBadge-mig").textContent = pendingFeathers() >= 1 ? "🪶" : "";
+      if(!arenaShown()){   // phone layout on another tab: keep the money visible and point at what's happening by the duck
+        $("qMiniD").textContent = fmt(S.ducks); $("qMiniR").textContent = fmt(C.dps, true);
+        $("qMB-duck").textContent = goldens.length ? "✨" : rain ? "🌧️" : buffOn("storm") ? "🌪️" : "";
+      } else $("qMB-duck").textContent = "";
+      $("qMB-shop").textContent = affordUps ? affordUps : "";
+      $("qMB-mig").textContent = pendingFeathers() >= 1 ? "🪶" : "";
+      $("qMB-siege").textContent = td.badge();
+      const chip = td.chip(), chipEl = $("qSgChip");
+      chipEl.hidden = !chip; if(chipEl.textContent !== chip) chipEl.textContent = chip;
+      td.ui();
       if(tipTarget) renderTip();
     }
     slowAcc += dt;

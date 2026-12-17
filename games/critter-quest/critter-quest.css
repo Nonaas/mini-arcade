@@ -1,0 +1,49 @@
+/* Critter Quest: touch "play mode" (enterPlay / layoutPlay in game.js).
+   game.js sets --cw/--ch (canvas size), --side (width of each control column) and --pad (D-pad size) on .cq. */
+.cq-side,.cq-touchrow{display:none}
+.cq-touch .cq-touchrow{display:flex}
+.cq-touch .cq ~ .hint{display:none}
+.cq-touchrow .btn{font-size:1.05rem;padding:12px 24px}
+
+.cq.play{position:fixed;top:0;left:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;
+  background:radial-gradient(circle at 50% 120%,#1b2140,#05060c 70%);
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.cq.play.rot{transform-origin:0 0;transform:rotate(90deg)}
+.cq.play .cq-screen{flex:none;line-height:0}
+.cq.play canvas{width:var(--cw) !important;height:var(--ch) !important;max-width:none;margin:0;border:0;border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 10px 40px rgba(0,0,0,.6)}
+html.cq-playing,html.cq-playing body{overflow:hidden;overscroll-behavior:none}
+
+.cq.play .cq-side{display:flex;flex-direction:column;justify-content:space-between;align-items:center;flex:none;width:var(--side);height:100%;
+  padding:max(10px,env(safe-area-inset-top,0px)) 4px max(14px,env(safe-area-inset-bottom,0px))}
+.cq-small{display:grid;grid-template-columns:repeat(2,auto);gap:7px;justify-content:center}
+.cq-small button{width:46px;height:40px;padding:0;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);
+  color:#fff;font:inherit;font-size:1.1rem;line-height:1;cursor:pointer;touch-action:manipulation}
+.cq-small button:active{background:rgba(255,255,255,.2)}
+.cq-small button.on{background:var(--warn);border-color:var(--warn)}
+
+/* D-pad: a cross of four arms; data-on is the pressed direction (0 up, 1 right, 2 down, 3 left) */
+.cq-dpad{position:relative;width:var(--pad);height:var(--pad);flex:none;touch-action:none}
+.cq-dpad i{position:absolute;background:linear-gradient(#323857,#232842);border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 0 #11142a;pointer-events:none}
+.cq-dpad i::after{position:absolute;inset:0;display:grid;place-items:center;color:rgba(255,255,255,.55);font-size:calc(var(--pad) * .12)}
+.cq-dpad .u,.cq-dpad .d{left:33%;width:34%;height:37%}
+.cq-dpad .l,.cq-dpad .r{top:33%;height:34%;width:37%}
+.cq-dpad .u{top:0;border-radius:10px 10px 3px 3px;border-bottom:0} .cq-dpad .u::after{content:"▲"}
+.cq-dpad .d{bottom:0;border-radius:3px 3px 10px 10px;border-top:0} .cq-dpad .d::after{content:"▼"}
+.cq-dpad .l{left:0;border-radius:10px 3px 3px 10px;border-right:0} .cq-dpad .l::after{content:"◀"}
+.cq-dpad .r{right:0;border-radius:3px 10px 10px 3px;border-left:0} .cq-dpad .r::after{content:"▶"}
+.cq-dpad .c{left:32%;top:32%;width:36%;height:36%;border:0;box-shadow:0 4px 0 #11142a;background:#2a2f4b}
+.cq-dpad[data-on="0"] .u,.cq-dpad[data-on="1"] .r,.cq-dpad[data-on="2"] .d,.cq-dpad[data-on="3"] .l{background:var(--accent);box-shadow:0 1px 0 #11142a;transform:translateY(3px)}
+.cq-dpad[data-on="0"] .u::after,.cq-dpad[data-on="1"] .r::after,.cq-dpad[data-on="2"] .d::after,.cq-dpad[data-on="3"] .l::after{color:#fff}
+
+/* A / B, placed diagonally like on a handheld */
+.cq-ab{position:relative;width:var(--pad);height:calc(var(--pad) * .82);flex:none}
+.cq-ab button{position:absolute;width:47%;aspect-ratio:1;border-radius:50%;border:0;padding:0;color:#fff;font:inherit;font-weight:900;
+  font-size:calc(var(--pad) * .16);line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  cursor:pointer;touch-action:none;transition:transform .06s}
+.cq-ab small{font-size:calc(var(--pad) * .07);font-weight:700;opacity:.75;text-transform:uppercase;letter-spacing:.5px}
+.cq-a{right:0;top:0;background:linear-gradient(#8b6cff,#6d4ef5);box-shadow:0 5px 0 #3e2a99}
+.cq-b{left:0;bottom:0;background:linear-gradient(#5b6280,#454b66);box-shadow:0 5px 0 #262a3d}
+.cq-ab button.dn{transform:translateY(4px);box-shadow:0 1px 0 #11142a;filter:brightness(1.15)}
+
+/* toasts are moved into .cq while playing */
+.cq.play #toasts{top:10px;bottom:auto;right:auto;left:50%;transform:translateX(-50%);z-index:5;max-width:min(360px,80%);pointer-events:none}

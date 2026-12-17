@@ -6,10 +6,19 @@ games.push({ id:"critters", name:"Critter Quest", icon:"🐾", cat:"Adventure", 
 best: v => `${v.caught || 0} critters caught${v.badges ? ` · 🏅 ${v.badges}/8` : ""}${v.grand ? " · 🌟 Grand Champion" : v.champ ? " · 👑 Champion" : ""}`,
 start(root, k){
   const W = 640, H = 416, TS = 32;
-  root.innerHTML = `<canvas width="${W}" height="${H}"></canvas>` +
+  /* .cq is the play area. On touch screens it becomes "play mode": fixed over the whole screen, fullscreen and landscape
+     where the browser allows it (rotated by CSS where it doesn't), with a D-pad, A/B and shortcut buttons around the canvas. */
+  root.innerHTML = '<div class="cq" id="cq">' +
+    '<div class="cq-side cq-l"><div class="cq-small"><button data-k="exit" aria-label="Leave fullscreen">✕</button><button data-k="save" aria-label="Save">💾</button></div>' +
+      '<div class="cq-dpad" id="cqPad" aria-label="Direction pad"><i class="c"></i><i class="u"></i><i class="r"></i><i class="d"></i><i class="l"></i></div></div>' +
+    `<div class="cq-screen"><canvas width="${W}" height="${H}"></canvas></div>` +
+    '<div class="cq-side cq-r"><div class="cq-small"><button data-k="menu" aria-label="Menu">☰</button><button data-k="map" aria-label="Town map">🗺️</button><button data-k="bike" aria-label="Bicycle">🚲</button><button data-k="run" aria-label="Run">🏃</button></div>' +
+      '<div class="cq-ab"><button class="cq-b" data-k="back" aria-label="B: back">B<small>back</small></button><button class="cq-a" data-k="ok" aria-label="A: talk, confirm">A<small>ok</small></button></div></div>' +
+    '</div>' +
+    '<div class="row cq-touchrow"><button class="btn" id="cqPlay">🎮 Play fullscreen</button></div>' +
     '<div class="row"><button class="btn ghost" id="cqMenu">☰ Menu (Esc)</button><button class="btn ghost" id="cqMap">🗺️ Map (M)</button><button class="btn ghost" id="cqBike">🚲 Bike (B)</button><button class="btn ghost" id="cqRun">🚶 Walking (Shift runs)</button><button class="btn ghost" id="cqSave">💾 Save</button></div>' +
     '<div class="hint">Arrows / WASD to walk (Shift to run) · Space / Enter / Z to talk &amp; confirm · Esc / X to go back or open the menu · M town map · B bicycle · walk into a door to go inside · touch: hold a direction around your hero, tap your hero to interact, tap ✕ or outside a menu to go back, use the Run button to run</div>';
-  const cv = root.querySelector("canvas"), c = cv.getContext("2d");
+  const cv = root.querySelector("canvas"), c = cv.getContext("2d"), cq = root.querySelector("#cq");
   const FONT = "system-ui,Segoe UI,sans-serif";
   const font = (px, b) => c.font = `${b ? "bold " : ""}${px}px ${FONT}`;
 
@@ -1337,7 +1346,7 @@ start(root, k){
   k.on(window, "blur", () => { held = []; runKey = false; ptr = null; });
   k.on(cv, "wheel", e => { const m = top(); if(m && !m.render && m.vis){ e.preventDefault(); menuKey(e.deltaY > 0 ? "down" : "up"); } }, {passive: false});
   k.on(cv, "pointerdown", e => {
-    e.preventDefault(); const p = canvasPos(cv, e);
+    e.preventDefault(); const p = cvPos(e);
     if(fade) return;
     if(cur){ advance(); return; }
     const h = hits.slice().reverse().find(r => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
@@ -1349,16 +1358,134 @@ start(root, k){
       ptr = p; try{ cv.setPointerCapture(e.pointerId); }catch(err){}
     }
   });
-  k.on(cv, "pointermove", e => { if(ptr) ptr = canvasPos(cv, e); });
+  k.on(cv, "pointermove", e => { if(ptr) ptr = cvPos(e); });
   k.on(cv, "pointerup", () => { ptr = null; });
   k.on(cv, "pointercancel", () => { ptr = null; });
   const worldIdle = () => mode === "world" && idle() && !menus.length && !cur && !Q.length && !(pl && pl.mv);
-  root.querySelector("#cqMenu").onclick = e => { e.currentTarget.blur(); if(worldIdle()) openWorldMenu(); };
-  root.querySelector("#cqMap").onclick = e => { e.currentTarget.blur(); if(worldIdle()) openTownMap(); };
-  const runBtn = root.querySelector("#cqRun");
-  runBtn.onclick = e => { e.currentTarget.blur(); runToggle = !runToggle; runBtn.textContent = runToggle ? "🏃 Running (tap to walk)" : "🚶 Walking (Shift runs)"; runBtn.classList.toggle("ghost", !runToggle); };
-  root.querySelector("#cqBike").onclick = e => { e.currentTarget.blur(); if(worldIdle()) toggleBike(); };
-  root.querySelector("#cqSave").onclick = e => { e.currentTarget.blur(); if(S && mode === "world"){ persist(); toast("💾 Critter Quest saved", "Your journey is stored in this browser."); } else toast("Can't save right now", "Saving works while exploring the world."); };
+  const runBtn = root.querySelector("#cqRun"), runSmall = root.querySelector('[data-k="run"]');
+  const ACTS = {
+    menu(){ if(worldIdle()) openWorldMenu(); },
+    map(){ if(worldIdle()) openTownMap(); },
+    bike(){ if(worldIdle()) toggleBike(); },
+    run(){
+      runToggle = !runToggle;
+      runBtn.textContent = runToggle ? "🏃 Running (tap to walk)" : "🚶 Walking (Shift runs)"; runBtn.classList.toggle("ghost", !runToggle);
+      runSmall.classList.toggle("on", runToggle); sfx.click();
+    },
+    save(){ if(S && mode === "world"){ persist(); toast("💾 Critter Quest saved", "Your journey is stored in this browser."); } else toast("Can't save right now", "Saving works while exploring the world."); },
+    exit(){ exitPlay(); }
+  };
+  [["#cqMenu", "menu"], ["#cqMap", "map"], ["#cqRun", "run"], ["#cqBike", "bike"], ["#cqSave", "save"]]
+    .forEach(([sel, a]) => root.querySelector(sel).onclick = e => { e.currentTarget.blur(); ACTS[a](); });
+
+  /* ----- touch play mode ----- */
+  const touchDev = matchMedia("(hover: none) and (pointer: coarse)").matches || (navigator.maxTouchPoints > 0 && matchMedia("(pointer: coarse)").matches);
+  let play = false, rot = false, ownFs = false, toastsEl = null;
+  // canvas coordinates of a pointer event; with the CSS rotation the canvas's x axis runs down the screen and its y axis to the left
+  function cvPos(e){
+    if(!rot) return canvasPos(cv, e);
+    const r = cv.getBoundingClientRect();
+    return {x: (e.clientY - r.top) * W / r.height, y: (r.right - e.clientX) * H / r.width};
+  }
+  function layoutPlay(){
+    if(!play) return;
+    const vv = window.visualViewport, vw = Math.round(vv ? vv.width : window.innerWidth), vh = Math.round(vv ? vv.height : window.innerHeight);
+    rot = vh > vw * 1.05;               // still portrait: the browser could not lock landscape, so turn the game itself
+    const w = rot ? vh : vw, h = rot ? vw : vh;
+    cq.classList.toggle("rot", rot);
+    cq.style.width = w + "px"; cq.style.height = h + "px"; cq.style.left = rot ? vw + "px" : "0px";
+    const side = clamp(Math.round(w * 0.16), 108, 190);
+    let cw = w - side * 2 - 8, ch = cw * H / W;
+    if(ch > h - 8){ ch = h - 8; cw = ch * W / H; }
+    cq.style.setProperty("--cw", Math.floor(cw) + "px"); cq.style.setProperty("--ch", Math.floor(ch) + "px");
+    cq.style.setProperty("--side", Math.floor((w - cw - 8) / 2) + "px");
+    cq.style.setProperty("--pad", Math.floor(Math.min(side - 10, h * 0.44, 170)) + "px");
+  }
+  function enterPlay(){
+    if(play) return;
+    play = true; held = []; ptr = null;
+    cq.classList.add("play"); document.documentElement.classList.add("cq-playing");
+    toastsEl = document.getElementById("toasts"); if(toastsEl) cq.appendChild(toastsEl);   // so toasts show in fullscreen too
+    layoutPlay();
+    const req = cq.requestFullscreen || cq.webkitRequestFullscreen;
+    if(req && !document.fullscreenElement){
+      try{
+        const pr = req.call(cq, {navigationUI: "hide"});
+        if(pr && pr.then) pr.then(() => {
+          ownFs = true;
+          try{ const o = screen.orientation; if(o && o.lock) o.lock("landscape").catch(() => {}); }catch(err){}
+        }).catch(() => {});
+      }catch(err){}
+    }
+  }
+  function exitPlay(){
+    if(!play) return;
+    play = false; rot = false; held = []; ptr = null; padSet(-1);
+    cq.classList.remove("play", "rot"); cq.removeAttribute("style"); document.documentElement.classList.remove("cq-playing");
+    if(toastsEl){ document.body.appendChild(toastsEl); toastsEl = null; }
+    try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(err){}
+    if(ownFs && document.fullscreenElement === cq) document.exitFullscreen().catch(() => {});
+    ownFs = false;
+    window.dispatchEvent(new Event("resize"));   // let the shell size the canvas again
+  }
+  k.on(document, "fullscreenchange", () => {
+    if(play && ownFs && document.fullscreenElement !== cq){ ownFs = false; exitPlay(); }   // the system back gesture left fullscreen
+    else layoutPlay();
+  });
+  k.on(window, "resize", layoutPlay);
+  k.on(window, "orientationchange", () => setTimeout(layoutPlay, 250));
+  if(window.visualViewport) k.on(window.visualViewport, "resize", layoutPlay);
+  k.on(cq, "touchmove", e => { if(play) e.preventDefault(); }, {passive: false});
+  k.on(cq, "contextmenu", e => { if(play) e.preventDefault(); });
+  root.querySelector("#cqPlay").onclick = enterPlay;
+  if(touchDev) cq.parentNode.classList.add("cq-touch");
+
+  // D-pad: one pointer, slide between directions; it acts like holding an arrow key (with key repeat in menus)
+  const pad = root.querySelector("#cqPad"), PAD_KEYS = ["up", "right", "down", "left"];
+  let padId = null, padDir = -1, padRep = 0;
+  function dirPress(d){
+    if(mode === "world" && !menus.length && !cur){ if(!held.includes(d)) held.push(d); }
+    else onKey(PAD_KEYS[d]);
+  }
+  function padSet(d){
+    if(d === padDir) return;
+    if(padDir >= 0) held = held.filter(x => x !== padDir);
+    clearTimeout(padRep); padDir = d; pad.dataset.on = d;
+    if(d < 0) return;
+    dirPress(d); if(navigator.vibrate) try{ navigator.vibrate(8); }catch(err){}
+    const rep = () => { if(padDir !== d) return; dirPress(d); padRep = setTimeout(rep, 110); };
+    padRep = setTimeout(rep, 380);
+  }
+  function padDirOf(e){
+    const r = pad.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    if(rot) [dx, dy] = [dy, -dx];
+    if(Math.hypot(dx, dy) < r.width * 0.1) return padDir;   // dead zone in the middle keeps the current direction
+    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+  }
+  k.on(pad, "pointerdown", e => {
+    e.preventDefault(); padId = e.pointerId;
+    try{ pad.setPointerCapture(e.pointerId); }catch(err){}
+    padSet(padDirOf(e));
+  });
+  k.on(pad, "pointermove", e => { if(e.pointerId === padId) padSet(padDirOf(e)); });
+  const padEnd = e => { if(e.pointerId !== padId) return; padId = null; padSet(-1); };
+  k.on(pad, "pointerup", padEnd);
+  k.on(pad, "pointercancel", padEnd);
+  k.cleanup(() => clearTimeout(padRep));
+  // A / B react on touch-down; the small buttons on click
+  cq.querySelectorAll(".cq-ab button").forEach(b => {
+    k.on(b, "pointerdown", e => {
+      e.preventDefault(); b.classList.add("dn");
+      if(navigator.vibrate) try{ navigator.vibrate(10); }catch(err){}
+      onKey(b.dataset.k);
+    });
+    const up = () => b.classList.remove("dn");
+    k.on(b, "pointerup", up); k.on(b, "pointercancel", up); k.on(b, "pointerleave", up);
+  });
+  cq.querySelectorAll(".cq-small button").forEach(b => b.onclick = e => { e.preventDefault(); ACTS[b.dataset.k](); });
+  k.cleanup(exitPlay);
+  if(touchDev) enterPlay();
   k.on(window, "beforeunload", () => { if(mode === "world") persist(); });
   const offSave = () => { if(S && mode === "world") persist(); };
   k.on(document, "visibilitychange", offSave);

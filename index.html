@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mini Arcade</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- progressive web app: manifest + icons (the service worker is sw.js, registered in app/shell.js) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0e1120">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="description" content="24 small browser games with trophies and saved high scores. Plays offline.">
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/components.css">
 <link rel="stylesheet" href="styles/home.css">
@@ -24,7 +33,9 @@
 <link rel="stylesheet" href="games/word-rescue.css">
 <link rel="stylesheet" href="games/typing-rush.css">
 <link rel="stylesheet" href="games/color-flood.css">
+<link rel="stylesheet" href="games/critter-quest/critter-quest.css">
 <link rel="stylesheet" href="games/quackonomics.css">
+<link rel="stylesheet" href="games/quackonomics-siege.css">
 </head>
 <body>
 <header>
@@ -33,7 +44,7 @@
     <h1>Mini Arcade</h1>
     <p id="tagline">Pick a game on the left — switch any time.</p>
   </div>
-  <div class="tools"><button class="tool" id="sndB" title="Toggle sound"></button><button class="tool" id="zoomB" title="Make the game screens bigger"></button></div>
+  <div class="tools"><button class="tool" id="instB" title="Install Mini Arcade as an app" hidden>📲 Install app</button><button class="tool" id="sndB" title="Toggle sound"></button><button class="tool" id="zoomB" title="Make the game screens bigger"></button></div>
 </header>
 <div class="layout">
   <nav id="nav"></nav>
@@ -77,6 +88,7 @@
 <script src="games/critter-quest/data.js"></script>
 <script src="games/critter-quest/world.js"></script>
 <script src="games/critter-quest/game.js"></script>
+<script src="games/quackonomics-siege.js"></script>
 <script src="games/quackonomics.js"></script>
 
 <!-- app: trophies and the shell (must come last, it opens the first page) -->

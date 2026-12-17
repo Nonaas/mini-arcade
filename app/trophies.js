@@ -39,6 +39,7 @@ const TROPHIES = [
   {id:"quack1m", icon:"🦆", name:"Rubber baron", desc:"Make 1 million ducks in Quackonomics"},
   {id:"quackGoose", icon:"💨", name:"Shoo, goose!", desc:"Chase off 10 thieving geese in Quackonomics"},
   {id:"quackSouth", icon:"🧳", name:"Flying south", desc:"Migrate south in Quackonomics"},
+  {id:"quackSiege", icon:"🏰", name:"Pond defender", desc:"Clear wave 25 of the Goose Siege in Quackonomics"},
   {id:"collector", icon:"🏆", name:"Trophy hunter", desc:"Unlock 15 trophies"}
 ];
 let trophies = store.get("trophies", {});

@@ -11,7 +11,6 @@
 .qk-world.off .qk-whead{margin-bottom:0}
 .qk-world canvas{display:block;width:100%;height:190px;max-width:none;margin:0;border-radius:12px;border:0;background:#5ea9e8;touch-action:pan-y;cursor:grab}
 .qk-world canvas:active{cursor:grabbing}
-@media (max-width:760px){.qk-whead span{display:none}}
 
 /* ---------- left: the bathroom ---------- */
 .qk-left{position:relative;overflow:hidden;border-radius:16px;border:1px solid var(--line);min-height:620px;padding:12px 14px 0;
@@ -227,3 +226,46 @@
 .qk-big{font-size:3rem}
 .qk-gain{font-size:1.6rem;font-weight:900;color:#ffe066;margin:6px 0 16px}
 .qk-box .btn{margin-top:10px}
+
+/* ---------- phones: one screen at a time behind a bottom tab bar (setMTab in quackonomics.js) ---------- */
+.qk-mtabs,.qk-mini{display:none}
+@media (max-width:760px){
+  .qk{grid-template-columns:minmax(0,1fr);gap:10px;padding-bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+  .qk ~ .hint{display:none}
+  .qk-tabs{display:none}
+  .qk:not([data-m="world"]) .qk-world,.qk:not([data-m="duck"]) .qk-left,.qk[data-m="duck"] .qk-right,.qk[data-m="world"] .qk-right{display:none}
+
+  .qk-mini{display:flex;align-items:baseline;gap:10px;position:sticky;top:0;z-index:30;margin:-4px 0 0;padding:9px 14px;border-radius:12px;
+    background:rgba(16,35,63,.95);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 16px rgba(0,0,0,.3)}
+  .qk-mini > b{font-size:1.15rem;font-weight:900;color:#ffe066;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .qk-mini > span{margin-left:auto;color:#b9cdf0;font-size:.8rem;white-space:nowrap}
+  .qk-mini > span b{color:#fff;font-variant-numeric:tabular-nums}
+  .qk[data-m="duck"] .qk-mini{display:none}
+
+  .qk-mtabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;gap:2px;padding:5px 4px calc(5px + env(safe-area-inset-bottom,0px));
+    background:rgba(12,15,30,.96);border-top:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .qk-mtabs button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;border-radius:12px;
+    color:var(--muted);font:inherit;padding:6px 0 5px;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .qk-mtabs span{font-size:1.4rem;line-height:1;filter:grayscale(.6);opacity:.8;transition:transform .15s}
+  .qk-mtabs small{font-size:.66rem;font-weight:600;letter-spacing:.2px;white-space:nowrap}
+  .qk-mtabs button.on{color:#fff;background:var(--panel2)}
+  .qk-mtabs button.on span{filter:none;opacity:1;transform:translateY(-1px) scale(1.08)}
+  .qk-mtabs em{position:absolute;top:1px;left:calc(50% + 6px);font-style:normal;font-size:.62rem;font-weight:800;line-height:1.5;min-width:17px;text-align:center;
+    background:var(--warn);color:#1a1200;border-radius:99px;padding:0 4px;pointer-events:none;animation:qkPulse .8s ease-in-out infinite alternate}
+  .qk-mtabs em:empty{display:none}
+
+  .qk-left{min-height:max(470px,calc(100svh - 150px));padding:10px 10px 0}
+  .qk-pond{width:calc(100% + 20px)}
+  .qk-world canvas{height:190px}
+  .qk-whead span{flex-basis:100%;order:3;margin:2px 0 0}
+  .qk-blds{max-height:none;overflow:visible;padding-right:0}
+  .qk-bld{padding:9px 12px;min-height:58px}
+  .qk-ups{max-height:none}
+  .qk-up{width:52px;height:52px}
+  .qk-head .seg button{padding:7px 10px}
+  .qk-migs{grid-template-columns:repeat(2,1fr)}
+  .qk-box{padding:18px 16px}
+  .qk-modal{position:fixed;border-radius:0;z-index:60}
+  .qk-tip{max-width:min(300px,calc(100vw - 16px))}
+  body:has(.qk-mtabs) #toasts{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+}
