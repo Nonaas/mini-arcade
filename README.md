@@ -38,8 +38,9 @@ everything about save data:
     changed, the player chooses. The handle lives in IndexedDB; after a restart the browser may ask once to allow
     access again. On Android the pickers get no type filter (cloud apps label JSON differently), and if the save
     dialog can't create a file the player is told to export one and use "Use existing file".
-  - *One tap* (iPhone / iPad, Firefox, Safari on Mac: no API lets a page keep write access to a file): ⬆ Save hands
-    `mini-arcade-sync.json` to the share sheet ("Save to Files" → any folder, Replace) or downloads it; ⬇ Load
+  - *One tap* (iPhone / iPad, Firefox, Safari on Mac: no API lets a page keep write access to a file): ⬆ Save uses a save
+    dialog if the browser has one, else the share sheet ("Save to Files" → any folder, Replace), else a download
+    (with advice per browser: Samsung Internet / Firefox / Brave / old Chrome on Android can't ask where); ⬇ Load
     opens the file picker. The arcade tracks whether there is progress the file doesn't have (☁️ status in the menu,
     a reminder bar on the menu pages) and offers loading the latest save once per session.
 

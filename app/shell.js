@@ -319,6 +319,12 @@ async function importFlow(f){
   try{ saves.importFile(file); }
   catch(e){ modal({icon: "⚠️", title: "Import failed", html: `<p>${esc(e.message)}</p>`, buttons: [{label: "OK", value: 1}]}); }
 }
+/* what "Save to sync file" does in this browser (one-tap mode) */
+function saveHow(){
+  if(typeof window.showSaveFilePicker === "function") return "opens a save dialog: pick any folder (cloud folders included) and replace the old file.";
+  if(saves.canShare()) return "opens the share sheet: choose <b>Save to Files</b> (or your cloud app), pick the folder (iCloud Drive, OneDrive, Google Drive, on this device…) and tap <b>Replace</b> if the file is already there.";
+  return `downloads <b>${esc(saves.SYNC_NAME)}</b> to your <b>Downloads</b> folder (${esc(saves.browserInfo().name)} can't ask where). Move it to your cloud folder with the Files app, or turn on “Ask where to save files” in the browser's download settings if it has that.`;
+}
 function renderCloud(box){
   const c = saves.cloud, m = saves.meta;
   const auto = saves.supported && c.state !== "manual";
@@ -331,7 +337,8 @@ function renderCloud(box){
       m.lastSync ? "Up to date · saved or loaded " + esc(saves.when(m.lastSync)) : "Not saved yet"}</small></div></div>` +
       '<div class="sbtns"><button class="btn" data-ms="save">⬆ Save to sync file</button><button class="btn ghost" data-ms="load">⬇ Load from sync file</button>' +
       '<button class="btn ghost" id="cOff">⏏ Turn off</button></div>' +
-      `<ul class="chow"><li><b>Save</b> opens the share sheet: choose <b>Save to Files</b> (or your cloud app), pick the folder (iCloud Drive, OneDrive, Google Drive, on this device…) and tap <b>Replace</b> if the file is already there.</li>` +
+      (saves.adviceHtml() ? `<div class="cnote">${saves.adviceHtml()}</div>` : "") +
+      `<ul class="chow"><li><b>Save</b> ${saveHow()}</li>` +
       "<li><b>Load</b> opens the file picker: pick the same file to get the progress made on your other devices.</li>" +
       "<li>This browser doesn't let web pages write to a file by themselves, so here it takes one tap. The ☁️ status in the menu shows when there is unsaved progress.</li></ul>";
   }else if(c.state === "off"){
@@ -340,7 +347,8 @@ function renderCloud(box){
       "<li>You pick the file once in the system's file dialog (web pages can't take a typed-in path) and the arcade remembers it. From then on every change is saved to it automatically.</li></ol>" +
       (saves.ANDROID ? '<p class="cfine">On Android the dialog lists your cloud apps too (OneDrive, Drive, Dropbox…). If creating a new file there fails, save one with ⬇ Export first and then use “Use existing file”.</p>' : "") +
       '<div class="sbtns"><button class="btn" id="cNew">📁 Create sync file…</button><button class="btn ghost" id="cOpen">📂 Use existing file…</button></div>';
-    else h += '<ol class="chow"><li><b>First device:</b> “Set up sync file”, then <b>Save to Files</b> (or your cloud app) and pick any folder: iCloud Drive, OneDrive, Google Drive, Dropbox or a folder on this device.</li>' +
+    else h += (saves.adviceHtml() ? `<div class="cnote">${saves.adviceHtml()}</div>` : "") +
+      `<ol class="chow"><li><b>First device:</b> “Set up sync file”, then: ${saveHow()}</li>` +
       "<li><b>Other devices:</b> “Load existing file” and pick that file.</li>" +
       "<li>This browser doesn't let web pages write to a file by themselves, so saving takes one tap (the menu reminds you); computers with Chrome or Edge and Android phones save automatically.</li></ol>" +
       '<div class="sbtns"><button class="btn" id="mNew">📁 Set up sync file…</button><button class="btn ghost" id="mOpen">📂 Load existing file…</button></div>';
@@ -423,7 +431,7 @@ function manualDialog(){
   modal({icon: "☁️", title: "Sync file",
     html: `<p>${dirty ? "This device has progress that isn't in your sync file yet." : m.lastSync ? "Last saved or loaded " + saves.when(m.lastSync) + "." : "Not saved yet."}</p>` +
       '<div class="mgrid"><button class="btn" data-ms="save">⬆ Save to sync file</button><button class="btn ghost" data-ms="load">⬇ Load from sync file</button></div>' +
-      `<p class="mfine">Save: choose <b>Save to Files</b> (or your cloud app) and the folder of ${esc(saves.SYNC_NAME)}; tap <b>Replace</b> if asked. Load: pick that file.</p>`,
+      `<p class="mfine"><b>Save</b> ${saveHow()} <b>Load</b> opens the file picker: pick ${esc(saves.SYNC_NAME)}.</p>`,
     buttons: [{label: "Close", value: null, kind: "ghost"}], onOpen: manualButtons});
 }
 /* reminder bar on the menu pages (sync file by hand only) */

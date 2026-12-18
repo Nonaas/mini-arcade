@@ -335,23 +335,59 @@ const saves = (() => {
   }
   const markAsked = () => { try{ sessionStorage.setItem("miniArcade.loadAsked", "1"); }catch(e){} };   // no "load the latest?" reminder this session
   function manualSetup(){ meta = {}; setMeta({manual: true, name: SYNC_NAME, hash: ""}); setState("manual", {name: SYNC_NAME}); }
+  /* which browser is this, and what can it do with files? (for the advice in Settings and after a download) */
+  function browserInfo(){
+    const ua = navigator.userAgent, chrome = +((ua.match(/Chrome\/(\d+)/) || [])[1] || 0);
+    const name = /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /EdgA|EdgiOS|Edg\//.test(ua) ? "Edge"
+      : /OPR\/|OPT\//.test(ua) ? "Opera" : navigator.brave ? "Brave" : /CriOS/.test(ua) ? "Chrome" : chrome ? "Chrome" : /Safari/.test(ua) ? "Safari" : "This browser";
+    return {name, chrome, android: ANDROID, ios: /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)};
+  }
+  /* advice for browsers that can't keep write access to a file (HTML; empty where nothing better exists) */
+  function adviceHtml(){
+    const b = browserInfo();
+    if(!b.android) return "";
+    if(b.name === "Chrome") return "<p><b>Update Chrome</b> (version 132 or newer, this is " + (b.chrome || "older") + "): then the sync file is saved automatically to any folder you pick, cloud folders included.</p>";
+    if(b.name === "Brave") return "<p><b>Brave</b> switches file access off. Turn it on at <code>brave://flags/#file-system-access-api</code> (Enabled, then restart Brave) or open the arcade in <b>Chrome</b>: then the sync file is saved automatically to any folder you pick.</p>";
+    return `<p><b>${esc(b.name)}</b> can't let web pages save to a folder you choose. Open the arcade in <b>Chrome</b> (version 132 or newer) to have the sync file saved automatically to any folder you pick, cloud folders included.</p>`;
+  }
   async function manualSave(){   // must be called straight from a click (the share sheet needs it)
-    const data = snapshot(), file = makeFile(data);
-    const f = new File([JSON.stringify(file)], SYNC_NAME, {type: "application/json"});
-    let shared = false;
-    if(canShare()){
-      try{ await navigator.share({files: [f]}); shared = true; }
+    const data = snapshot(), file = makeFile(data), json = JSON.stringify(file);
+    const f = new File([json], SYNC_NAME, {type: "application/json"});
+    let how = "";
+    // 1. a real "save as" dialog, if the browser has one (choose any folder, overwrite the old file)
+    if(typeof window.showSaveFilePicker === "function"){
+      try{
+        const h = await window.showSaveFilePicker({suggestedName: SYNC_NAME});
+        const w = await h.createWritable(); await w.write(json); await w.close();
+        how = "picker";
+      }catch(e){ if(e.name === "AbortError") return false; }
+    }
+    // 2. the share sheet (iPhone / iPad: "Save to Files" → any folder)
+    if(!how && canShare()){
+      try{ await navigator.share({files: [f]}); how = "share"; }
       catch(e){ if(e.name === "AbortError") return false; }   // closed the share sheet: nothing was saved
     }
-    if(!shared){
+    // 3. a plain download: the browser decides where it goes
+    if(!how){
       const a = document.createElement("a");
       a.href = URL.createObjectURL(f); a.download = SYNC_NAME;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      how = "download";
     }
-    setMeta({manual: true, name: SYNC_NAME, hash: hashOf(data), syncedAt: file.savedAtMs, lastSync: Date.now()});
+    setMeta({manual: true, name: SYNC_NAME, hash: hashOf(data), syncedAt: file.savedAtMs, lastSync: Date.now(), how});
     markAsked(); setState("manual");
-    toast("☁️ Sync file saved", shared ? "If the folder already had it, choose Replace." : "Downloaded as " + SYNC_NAME);
+    if(how === "download" && !meta.downloadExplained){
+      setMeta({downloadExplained: true});
+      const b = browserInfo();
+      modal({icon: "📥", title: "Saved to your Downloads",
+        html: `<p>${esc(b.name)} doesn't let a web page ask where to save, so <b>${SYNC_NAME}</b> went to your <b>Downloads</b> folder. ` +
+          "To keep it in a cloud folder, move it there with your Files app (or upload it with the OneDrive / Drive app). If a copy is already there, replace it.</p>" +
+          (b.name === "Chrome" || b.name === "Samsung Internet" || b.name === "Edge" || b.name === "Opera" || b.name === "Brave"
+            ? "<p>Tip: in the browser's settings under <b>Downloads</b>, turn on <b>“Ask where to save files”</b> to pick the folder each time.</p>" : "") +
+          adviceHtml(),
+        buttons: [{label: "Got it", value: 1}]});
+    }else toast("☁️ Sync file saved", how === "share" ? "If the folder already had it, choose Replace." : how === "picker" ? "Saved where you chose." : "Downloaded as " + SYNC_NAME);
     return true;
   }
   async function manualLoad(f){
@@ -399,7 +435,7 @@ const saves = (() => {
     LOCAL_KEYS, supported, cloud, snapshot, makeFile, parse, describe, kb, when, ago, device, hashOf,
     download, share, canShare, importFile, resetAll, compareHtml,
     connect, disconnect, useCloud, useLocal, SYNC_NAME, ANDROID,
-    manualSetup, manualSave, manualDirty, manualPick: () => pickFile().then(manualLoad),
+    manualSetup, manualSave, manualDirty, browserInfo, adviceHtml, manualPick: () => pickFile().then(manualLoad),
     get manual(){ return !!meta.manual; },
     syncNow: () => sync({ask: true, force: false}),
     reconnect: () => sync({ask: true}),
