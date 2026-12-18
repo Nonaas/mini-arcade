@@ -1,7 +1,7 @@
 {
   "name": "Mini Arcade",
   "short_name": "Arcade",
-  "description": "25 small browser games with trophies and saved high scores. Plays offline.",
+  "description": "26 small browser games with trophies and saved high scores. Plays offline.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -20,6 +20,7 @@
     {"name": "Quackonomics", "short_name": "Quack", "url": "./#quack", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
     {"name": "Critter Quest", "short_name": "Critters", "url": "./#critters", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
     {"name": "Chess", "url": "./#chess", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
-    {"name": "Trophies", "url": "./#trophies", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
+    {"name": "Trophies", "url": "./#trophies", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Settings", "url": "./#settings", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
   ]
 }

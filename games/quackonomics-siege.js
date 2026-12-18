@@ -198,8 +198,9 @@ function quackSiege(api){
     const S = api.S, d = T();
     B = {m, geo: geom(m), wave: 0, cleared: 0, lives: 0, maxLives: 0, bread: 0, towers: [], en: [], shots: [], fx: [], mines: [], q: [],
       t: 0, next: null, bak: 0, cds: {}, magnet: 0, kills: 0, lostLives: 0, lost: false, paused: false, banner: null, eggs: 0, leakFlash: 0};
-    B.maxLives = B.lives = 20 + 3 * lvl("lives") + Math.min(10, Math.floor(S.owned[2] / 10));
-    B.bread = 150 + 50 * lvl("start") + Math.min(300, S.owned[6] * 10);
+    const vet = S.perks && S.perks.veteran;   // Siege Veteran, a feather perk of the clicker
+    B.maxLives = B.lives = 20 + 3 * lvl("lives") + Math.min(10, Math.floor(S.owned[2] / 10)) + (vet ? 5 : 0);
+    B.bread = 150 + 50 * lvl("start") + Math.min(300, S.owned[6] * 10) + (vet ? 200 : 0);
     d.map = m; d.battles++; sel = null; selT = null;
     return B;
   }
@@ -264,7 +265,7 @@ function quackSiege(api){
     const syn = 1 + 0.12 * Math.log2(1 + S.owned[ty.b]);
     const emp = 1 + 0.1 * Math.log10(1 + api.C.base);
     return {
-      dmg: (ty.dmg || 0) * LV_DMG[lv] * (1 + .1 * lvl("dmg")) * syn * emp * (1 + t.aura),
+      dmg: (ty.dmg || 0) * LV_DMG[lv] * (1 + .1 * lvl("dmg")) * syn * emp * (1 + t.aura) * (1 + .05 * ((S.plum && S.plum.towers) || 0)),
       rate: (ty.rate || 0) * LV_RATE[lv] * (1 + .05 * lvl("rate")) * (api.buffOn("frenzy") ? 1.5 : 1) * (1 + t.auraR),
       rng: ty.rng * LV_RNG[lv] * (1 + .04 * lvl("rng")),
       m: t.lv >= 5, syn, emp
@@ -997,7 +998,7 @@ function quackSiege(api){
           const lv = lvl(r.id), max = lv >= r.max, cost = resCost(r), can = !max && d.eggs >= cost;
           return `<button class="qk-perk${max ? " own" : can ? " ok" : ""}" data-act="td:res:${r.id}" ${max || !can ? "disabled" : ""}><span class="ic">${r.i}</span>` +
             `<span class="tx"><b>${r.n} <small class="qt-lv">${lv}/${r.max}</small>${r.cl ? ' <small class="qt-cl">🦆 clicker</small>' : ""}</b><small>${r.d}</small></span>` +
-            `<span class="pc">${max ? "✔ Max" : `🥚 ${fmt(cost)}`}</span></button>`;
+            `<span class="qk-pc">${max ? "✔ Max" : `🥚 ${fmt(cost)}`}</span></button>`;
         }).join("")}</div>`;
     } else if(tab === "maps"){
       h = `<p class="qk-note">Every wave you clear sets a best for that map. Best waves add duck production forever: <b>+${Math.round(siegeBonus() * 1000) / 10}%</b> right now.</p>` +
@@ -1006,7 +1007,7 @@ function quackSiege(api){
           return `<div class="qt-map${cur ? " on" : ""}${open ? "" : " lock"}"><span class="ic">${open ? m.i : "🔒"}</span><span class="tx"><b>${m.n}</b>` +
             `<small>${open ? m.d : `Reach wave ${m.need[1]} on ${MAPS[m.need[0]].n} to open.`}</small>` +
             `<small>Geese ×${m.hp} tougher · eggs ×${m.eggs} · each best wave +${(m.f * .5).toFixed(2).replace(/0$/, "")}% production</small></span>` +
-            `<span class="pc">${open ? `Best <b>${best(i)}</b>` : ""}${open && !cur ? `<button class="btn qk-sm" data-act="td:map:${i}">Defend</button>` : cur ? "<em>Defending</em>" : ""}</span></div>`;
+            `<span class="qk-pc">${open ? `Best <b>${best(i)}</b>` : ""}${open && !cur ? `<button class="btn qk-sm" data-act="td:map:${i}">Defend</button>` : cur ? "<em>Defending</em>" : ""}</span></div>`;
         }).join("")}</div>`;
     } else {
       h = `<div class="qt-geese">${GEESE_ORDER.map(id => {
@@ -1199,6 +1200,8 @@ function quackSiege(api){
     costMult: () => 1 - .02 * lvl("cheap"),
     goldMult: () => 1 + .05 * lvl("luck"),
     maxBest, kills: () => T().kills, on: () => T().on,
+    stat: key => +T()[key] || 0,                             // a counter of the siege save (waves, bosses, golds, …)
+    addEggs: n => { T().eggs += n; T().eggsTotal += n; },    // contract rewards
     resetSel: () => { sel = null; hover = null; }
   };
 }

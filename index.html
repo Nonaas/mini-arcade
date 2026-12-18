@@ -13,12 +13,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Arcade">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="description" content="25 small browser games with trophies and saved high scores. Plays offline.">
+<meta name="description" content="26 small browser games with trophies and saved high scores. Plays offline.">
+<!-- applies the saved theme before anything is drawn, so the page does not flash in the default colours -->
+<script>try{var p=JSON.parse(localStorage.getItem("miniArcade.prefs")||"{}"),r=document.documentElement;r.dataset.theme=p.theme||"indigo";if(p.accent)r.style.setProperty("--accent",p.accent);if(p.text)r.style.fontSize=p.text+"%";if(localStorage.getItem("miniArcade.sideFold")==="true")r.classList.add("side-folded")}catch(e){}</script>
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/components.css">
 <link rel="stylesheet" href="styles/home.css">
 <link rel="stylesheet" href="styles/trophies.css">
 <link rel="stylesheet" href="styles/toasts.css">
+<link rel="stylesheet" href="styles/settings.css">
 <link rel="stylesheet" href="games/memory.css">
 <link rel="stylesheet" href="games/tic-tac-toe.css">
 <link rel="stylesheet" href="games/reaction.css">
@@ -37,27 +40,48 @@
 <link rel="stylesheet" href="games/critter-quest/critter-quest.css">
 <link rel="stylesheet" href="games/quackonomics.css">
 <link rel="stylesheet" href="games/quackonomics-siege.css">
+<link rel="stylesheet" href="games/pocket-metropolis.css">
 </head>
 <body>
-<header>
-  <div class="logo">🕹️</div>
-  <div>
-    <h1>Mini Arcade</h1>
-    <p id="tagline">Pick a game on the left — switch any time.</p>
+<div class="app" id="app">
+  <!-- sidebar: a full menu on computers (can be folded to an icon rail), a slide-out drawer on phones -->
+  <aside class="side" id="side" aria-label="Arcade menu">
+    <div class="side-head">
+      <button class="logo" id="logoB" title="All games">🕹️</button>
+      <div class="brand"><b>Mini Arcade</b><small id="tagline"></small></div>
+      <button class="ibtn" id="foldB" title="Fold the sidebar" aria-label="Fold the sidebar">«</button>
+    </div>
+    <div class="side-search"><input id="navQ" type="search" placeholder="Find a game…" aria-label="Find a game" autocomplete="off"></div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <button class="sbtn" id="syncB" title="Cloud sync"><span class="ic">☁️<i class="dot"></i></span><span class="txt"><b>Cloud sync</b><small id="syncT">Off</small></span></button>
+      <button class="sbtn" id="sideSnd" title="Sound"><span class="ic"></span><span class="txt"></span></button>
+      <button class="sbtn" id="instB" title="Install Mini Arcade as an app" hidden><span class="ic">📲</span><span class="txt">Install app</span></button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <div class="content">
+    <header class="topbar">
+      <button class="ibtn" id="menuB" aria-label="Open the menu" aria-controls="side" aria-expanded="false">☰</button>
+      <div class="tb-title" id="tbTitle">Mini Arcade</div>
+      <button class="ibtn" id="tbSync" aria-label="Cloud sync" hidden>☁️<i class="dot"></i></button>
+      <button class="ibtn" id="sndB" aria-label="Sound"></button>
+    </header>
+    <main>
+      <div class="title"><h2 id="gTitle"></h2><span id="gDesc"></span>
+        <div class="tacts"><button class="btn ghost sm" id="favB" title="Add to favourites">☆</button><button class="btn ghost sm" id="zoomB" title="Size of the game screen"></button><button class="btn ghost sm" id="fsB">⛶<span class="tl"> Fullscreen</span></button></div>
+      </div>
+      <div class="syncbar" id="syncBar" hidden></div>
+      <div id="stage"></div>
+    </main>
   </div>
-  <div class="tools"><button class="tool" id="instB" title="Install Mini Arcade as an app" hidden>📲 Install app</button><button class="tool" id="sndB" title="Toggle sound"></button><button class="tool" id="zoomB" title="Make the game screens bigger"></button></div>
-</header>
-<div class="layout">
-  <nav id="nav"></nav>
-  <main>
-    <div class="title"><h2 id="gTitle"></h2><span id="gDesc"></span><button class="btn ghost sm" id="fsB">⛶ Fullscreen</button></div>
-    <div id="stage"></div>
-  </main>
 </div>
 <div id="toasts" aria-live="polite"></div>
+<div id="modals"></div>
 
 <!-- core: shared helpers every game can use -->
 <script src="core/helpers.js"></script>
+<script src="core/prefs.js"></script>
 <script src="core/sound.js"></script>
 <script src="core/words.js"></script>
 <script src="core/registry.js"></script>
@@ -93,9 +117,12 @@
 <script src="games/critter-quest/game.js"></script>
 <script src="games/quackonomics-siege.js"></script>
 <script src="games/quackonomics.js"></script>
+<script src="games/pocket-metropolis.js"></script>
 
-<!-- app: trophies and the shell (must come last, it opens the first page) -->
+<!-- app: trophies, dialogs, save files + cloud sync, and the shell (must come last, it opens the first page) -->
 <script src="app/trophies.js"></script>
+<script src="app/dialog.js"></script>
+<script src="app/saves.js"></script>
 <script src="app/shell.js"></script>
 </body>
 </html>

@@ -41,6 +41,8 @@ const TROPHIES = [
   {id:"quackSouth", icon:"🧳", name:"Flying south", desc:"Migrate south in Quackonomics"},
   {id:"quackSiege", icon:"🏰", name:"Pond defender", desc:"Clear wave 25 of the Goose Siege in Quackonomics"},
   {id:"riftFling", icon:"🚀", name:"Human cannonball", desc:"Fly out of a rift faster than 12 m/s in Rift Lab"},
+  {id:"metroCity", icon:"🏙️", name:"Mayor", desc:"Grow Pocket Metropolis to a City (3,000 citizens)"},
+  {id:"metroMega", icon:"🌆", name:"Skyline", desc:"Grow Pocket Metropolis to a Metropolis (12,000 citizens)"},
   {id:"riftAll", icon:"🌀", name:"Rift graduate", desc:"Clear every test chamber in Rift Lab"},
   {id:"collector", icon:"🏆", name:"Trophy hunter", desc:"Unlock 15 trophies"}
 ];
@@ -57,6 +59,7 @@ function award(id){
   if(trophies[id]) return;
   const t = TROPHIES.find(x => x.id === id); if(!t) return;
   trophies[id] = Date.now(); store.set("trophies", trophies);
-  toast(`${t.icon} Trophy unlocked: ${t.name}`, t.desc); sfx.win();
+  if(prefs.toasts) toast(`${t.icon} Trophy unlocked: ${t.name}`, t.desc);
+  sfx.win();
   if(Object.keys(trophies).length >= 15) award("collector");
 }

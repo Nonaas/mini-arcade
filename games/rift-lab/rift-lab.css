@@ -5,3 +5,6 @@
 .rl-opts{align-items:center;color:var(--muted);font-size:.86rem}
 .rl-opts span{margin-left:8px}
 .rl-opts .seg button:disabled{opacity:.3;cursor:not-allowed}
+/* 23 chambers: let the picker wrap instead of widening the page */
+#rlPick{flex-wrap:wrap;justify-content:center;max-width:100%}
+#rlPick button{min-width:34px;padding:6px 8px}

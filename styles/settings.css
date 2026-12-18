@@ -1,0 +1,82 @@
+/* Settings page */
+.settings{display:flex;flex-direction:column;gap:16px;max-width:860px;margin:0 auto}
+.sjump{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:var(--topbar-h);z-index:5;padding:6px 0;background:var(--panel)}
+.sjump button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:99px;padding:6px 12px;font:inherit;font-size:.84rem;cursor:pointer}
+.sjump button:hover{border-color:var(--accent)}
+.scard{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:6px 18px 8px;scroll-margin-top:calc(var(--topbar-h) + 56px)}
+.scard h3{margin:12px 0 6px;font-size:1.05rem}
+.sintro{color:var(--muted);font-size:.88rem;margin:0 0 6px;line-height:1.45}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px 18px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.scard h3 + .srow,.scard .sintro + .srow{border-top:0}
+.stxt{flex:1 1 260px;min-width:0}
+.stxt b{display:block;font-size:.95rem}
+.stxt small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px;line-height:1.4}
+.stxt small b{display:inline;font-size:inherit;color:var(--text)}
+.sctl{flex:0 1 auto;display:flex;justify-content:flex-end;max-width:100%}
+.sctl .seg{flex-wrap:wrap;background:var(--panel)}
+.sbtns{display:flex;gap:8px;flex-wrap:wrap}
+/* switch */
+.sw{position:relative;display:inline-block;width:46px;height:26px;flex:none;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.sw i{position:absolute;inset:0;background:var(--panel);border:1px solid var(--line);border-radius:99px;transition:background .2s;pointer-events:none}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+.sw input:checked + i{background:var(--accent);border-color:var(--accent)}
+.sw input:checked + i::after{transform:translateX(20px);background:#fff}
+.sw input:focus-visible + i{outline:2px solid var(--accent2);outline-offset:2px}
+/* theme + accent pickers */
+.themes{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.themes button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:var(--muted);font:inherit;font-size:.74rem;cursor:pointer;padding:0}
+.themes i{display:block;width:52px;height:36px;border-radius:10px;border:2px solid var(--line);
+  background:linear-gradient(135deg,var(--a) 0 55%,var(--b) 55%);box-shadow:inset 0 -6px 0 color-mix(in srgb,var(--accent) 70%,transparent)}
+.themes button.on{color:var(--text)}
+.themes button.on i{border-color:var(--accent);box-shadow:inset 0 -6px 0 var(--accent),0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.accents{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:300px}
+.accents button{width:28px;height:28px;border-radius:50%;background:var(--c);border:2px solid transparent;cursor:pointer;padding:0;transition:transform .15s}
+.accents button:hover{transform:scale(1.12)}
+.accents button.on{border-color:var(--text);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 40%,transparent)}
+/* volume */
+.vol{display:flex;align-items:center;gap:10px}
+.vol input{width:170px;accent-color:var(--accent)}
+.vol output{min-width:3em;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:.88rem}
+.txtin{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 10px;font:inherit;font-size:.9rem;width:240px;max-width:100%}
+.txtin:focus{outline:2px solid var(--accent);outline-offset:1px}
+/* cloud sync box */
+.cloud{margin:4px 0 8px;padding:14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent2) 35%,var(--line));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent2) 9%,var(--panel)),var(--panel))}
+.chead{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px}
+.cic{font-size:1.8rem;line-height:1}
+.chead b{display:block}
+.chead small{display:block;color:var(--muted);font-size:.84rem;line-height:1.4;margin-top:2px}
+.chow{margin:6px 0 12px;padding-left:1.3em;color:var(--muted);font-size:.85rem;line-height:1.5}
+.chow b{color:var(--text)}
+.chow code{background:var(--panel2);padding:1px 5px;border-radius:5px;font-size:.8rem;color:var(--text);overflow-wrap:anywhere}
+.cnote{background:color-mix(in srgb,var(--warn) 12%,var(--panel2));border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));border-radius:10px;padding:10px 12px;font-size:.85rem;line-height:1.45;color:var(--muted)}
+.cnote b{color:var(--text)}
+.cstat{position:relative;display:flex;gap:12px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 10px}
+.cstat .dot{position:static;flex:none;width:12px;height:12px;border:0}
+.cstat.ok .dot{background:var(--good)} .cstat.busy .dot{background:var(--accent2);animation:pulse 1s infinite}
+.cstat.warn .dot{background:var(--warn)} .cstat.bad .dot{background:var(--bad)}
+.cstat b{display:block;overflow-wrap:anywhere} .cstat small{color:var(--muted);font-size:.82rem}
+.cfine{color:var(--muted);font-size:.78rem;margin:10px 0 0;line-height:1.4}
+@media (max-width:560px){
+  .scard{padding:4px 14px 6px}
+  .sctl{justify-content:flex-start;width:100%}
+  .themes,.accents{justify-content:flex-start;max-width:none}
+  .vol{width:100%} .vol input{flex:1;width:auto}
+  .txtin{width:100%}
+}
+.scard .btn.ghost{background:var(--panel);border:1px solid var(--line)}
+.scard .btn.ghost:hover{border-color:var(--accent)}
+@media (max-width:900px){
+  .sjump{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:6px 14px}
+  .sjump button{flex:none}
+}
+/* sync file by hand: reminder bar on the menu pages, Save / Load dialog */
+.syncbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 14px;padding:10px 12px;border-radius:12px;font-size:.88rem;
+  background:color-mix(in srgb,var(--accent2) 10%,var(--panel2));border:1px solid color-mix(in srgb,var(--accent2) 35%,var(--line))}
+.syncbar[hidden]{display:none}
+.syncbar span{flex:1 1 220px;min-width:0}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.mgrid .btn.ghost{border:1px solid var(--line)}
+.mfine{font-size:.8rem}
+@media (max-width:420px){ .mgrid{grid-template-columns:1fr} }
