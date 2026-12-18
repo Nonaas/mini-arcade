@@ -1,5 +1,6 @@
 /* Quackonomics */
-.qk{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px;position:relative;user-select:none;-webkit-user-select:none}
+/* always two columns (duck | shop & co.) on wider screens: auto-fit made a third, empty column once the page got wider */
+.qk{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.35fr);gap:16px;position:relative;user-select:none;-webkit-user-select:none}
 .qk [hidden]{display:none !important}
 
 /* ---------- top: the duck world strip ---------- */
